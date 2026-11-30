@@ -487,8 +487,15 @@ function MatchCard({
         onKeyDown={clickable ? onKeyActivate(onToggle) : undefined}
         className={`flex flex-col gap-1 ${clickable ? "cursor-pointer" : ""}`}
       >
+        {/* self-center, not the old text-center - this span is a flex
+            item in a column flex container with no items-center of its
+            own, so it stretches to the tile's full width by default.
+            bg-clip-text needs a box sized to the text itself (self-center
+            shrinks it back to content width and centres it), or the
+            gradient spans mostly-empty space and reads as flat green -
+            same reasoning as the Tile component's own rightLabel. */}
         {topLabel && (
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500 text-center">
+          <span className="self-center text-[9px] font-semibold uppercase tracking-wide bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent">
             {topLabel}
           </span>
         )}
