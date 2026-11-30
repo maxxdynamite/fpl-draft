@@ -207,29 +207,20 @@ function buildUnseededViewModel(): ViewModel {
 
 // ---- live, data-driven bracket ---------------------------------------------
 
-const SOURCE_LABELS: Record<string, string> = {
-  m89: "Winner 8v9",
-  m413: "Winner 4v13",
-  m512: "Winner 5v12",
-  m710: "Winner 7v10",
-  m314: "Winner 3v14",
-  m611: "Winner 6v11",
-  qf1: "QF Winner",
-  qf2: "QF Winner",
-  qf3: "QF Winner",
-  qf4: "QF Winner",
-  sf1: "SF Winner",
-  sf2: "SF Winner",
-};
-
 // A slot is gradient whenever it holds a real team that hasn't lost there -
 // either the match is still undecided (they're alive, pending the result)
 // or they won it. A slot with no team yet (still waiting on an earlier
 // match) is never gradient - there's no one there to highlight.
 function tileFromSlot(slotData: CupSlot, matchDecided: boolean, won: boolean): TileContent {
   if (!slotData.participant) {
+    // Blank, not "Winner 8v9"/"TBD" - the seed now shown next to every
+    // filled-in name already lets you trace who's waiting on what, so a
+    // text placeholder here is redundant clutter rather than useful
+    // context. Same NBSP convention as buildUnseededViewModel's own
+    // blankTile - a literal space collapses to a zero-height line box,
+    // NBSP doesn't.
     return {
-      label: (slotData.sourceMatchId && SOURCE_LABELS[slotData.sourceMatchId]) || "TBD",
+      label: " ",
       score: null,
       emphasis: "neutral",
       gradient: false,
