@@ -354,17 +354,20 @@ function Tile({
         <div
           className={`relative px-3 py-3 text-xs flex items-center gap-2 ${isChampion ? "font-bold" : "font-semibold"} ${textClass}`}
         >
-          <span className="truncate flex-1">{content.label}</span>
           {/* No colour of its own - inherits whichever text colour this
               tile's emphasis state (textClass below) is already using,
               same convention as the loser state's own dimming, so it
               reads as "greyed out" correctly against every background
-              this tile can have, not just the neutral one. */}
+              this tile can have, not just the neutral one. Sits before
+              the name, not after - a seed reads as "their rank", which
+              belongs in front of who it describes, same as a real
+              tournament bracket's own seeding convention. */}
           {content.seed != null && (
-            <span className="shrink-0 text-[10px] font-normal tabular-nums opacity-60">
+            <span className="shrink-0 text-[9px] font-normal tabular-nums opacity-60">
               {content.seed}
             </span>
           )}
+          <span className="truncate flex-1">{content.label}</span>
           {content.score !== null && <span className="tabular-nums shrink-0">{content.score}</span>}
           {/* shrink-0, not flex-1 like the label - bg-clip-text needs a
               box sized to the text itself, not stretched to fill the
