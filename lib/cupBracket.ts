@@ -238,7 +238,7 @@ export function resolveMatch(match: CupMatch, getScore: ScoreLookup): CupMatch {
   } else if (lookupB.score > lookupA.score) {
     winnerEntryId = slotB.participant.entryId;
   } else {
-    const tie = resolveMatchTie(slotA.participant.seed, slotB.participant.seed);
+    const tie = resolveMatchTie(match.id, slotA.participant.seed, slotB.participant.seed);
     winnerEntryId =
       tie === "a" ? slotA.participant.entryId : slotB.participant.entryId;
   }
