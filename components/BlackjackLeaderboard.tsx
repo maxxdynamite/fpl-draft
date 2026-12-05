@@ -53,19 +53,24 @@ export function BlackjackLeaderboard({
                 </span>
                 {p.allScored && <QualifiedBadge size="sm" />}
               </span>
-              {/* Arrow only, no count - this compact list just needs to
-                  flag "scored this gameweek", not repeat the number (the
-                  full card already shows exactly who/how much). Hidden
-                  entirely rather than shown dim/grey for the same reason
-                  as the card's own ▲N: most rows on a given gameweek have
-                  nothing to report, and its presence is the signal. */}
-              {!isBust && p.goalsThisGw > 0 && (
-                <span className="shrink-0 text-[10px] font-extrabold bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent">
-                  ▲
-                </span>
-              )}
+              {/* Fixed-width slot, always rendered (not just when there's
+                  an arrow to show) - a 1-digit and a 2-digit score both
+                  right-align within the equally fixed score column next to
+                  it, so this column's own position never shifts row to
+                  row, whether or not THIS row has an arrow, and regardless
+                  of how many digits any row's score happens to be. Arrow
+                  itself still only shows when there's actually a goal to
+                  flag - most rows on a given gameweek have nothing to
+                  report, and its presence is the signal. */}
+              <span className="w-4 shrink-0 text-center text-[10px] font-extrabold">
+                {!isBust && p.goalsThisGw > 0 && (
+                  <span className="bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent">
+                    ▲
+                  </span>
+                )}
+              </span>
               <span
-                className={`tabular-nums font-bold ${
+                className={`w-5 shrink-0 text-right tabular-nums font-bold ${
                   isBust ? "text-zinc-400 dark:text-zinc-500" : ""
                 }`}
               >
