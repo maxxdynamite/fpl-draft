@@ -350,31 +350,42 @@ function Tile({
         <div
           className={`relative px-3 py-3 text-xs flex items-center gap-2 ${isChampion ? "font-bold" : "font-semibold"} ${textClass}`}
         >
-          {/* No colour of its own - inherits whichever text colour this
-              tile's emphasis state (textClass below) is already using,
-              same convention as the loser state's own dimming, so it
-              reads as "greyed out" correctly against every background
-              this tile can have, not just the neutral one. Sits before
-              the name, not after - a seed reads as "their rank", which
-              belongs in front of who it describes, same as a real
-              tournament bracket's own seeding convention.
-              Fixed width, not just shrink-0 - a 1-digit seed (e.g. "9")
-              and a 2-digit one (e.g. "14") are different widths
-              otherwise, which shifts where the name starts right next to
-              it. Left-aligned within that fixed box (its default,
-              nothing to set) so the digit itself sits flush against the
-              tile's own left padding, same as the score sits flush
-              against the right - a 1-digit seed's unused box width
-              becomes a gap between the digit and the name after it
-              instead of a gap before the digit. Same fix as the
-              Blackjack leaderboard's arrow column, just left-anchored
-              here instead of right-anchored. */}
-          {content.seed != null && (
-            <span className="w-4 shrink-0 text-[9px] font-normal tabular-nums opacity-60">
-              {content.seed}
-            </span>
-          )}
-          <span className="truncate flex-1">{content.label}</span>
+          {/* Seed+name share their own tighter gap-1, deliberately closer
+              together than this row's own gap-2 to the score - a seed
+              reads as part of the name ("their rank"), not a separate
+              column the way the score is. Wrapped together (instead of
+              two direct children of the outer gap-2 row) so only that
+              pair tightens; name-to-score spacing is untouched. flex-1 +
+              min-w-0 moved onto this wrapper (and repeated on the name
+              span itself) - both still needed for truncate to actually
+              engage, same reasoning as the single flex-1 span before. */}
+          <span className="flex items-center gap-1 flex-1 min-w-0">
+            {/* No colour of its own - inherits whichever text colour this
+                tile's emphasis state (textClass below) is already using,
+                same convention as the loser state's own dimming, so it
+                reads as "greyed out" correctly against every background
+                this tile can have, not just the neutral one. Sits before
+                the name, not after - a seed reads as "their rank", which
+                belongs in front of who it describes, same as a real
+                tournament bracket's own seeding convention.
+                Fixed width, not just shrink-0 - a 1-digit seed (e.g. "9")
+                and a 2-digit one (e.g. "14") are different widths
+                otherwise, which shifts where the name starts right next
+                to it. Left-aligned within that fixed box (its default,
+                nothing to set) so the digit itself sits flush against
+                the tile's own left padding, same as the score sits
+                flush against the right - a 1-digit seed's unused box
+                width becomes a gap between the digit and the name after
+                it instead of a gap before the digit. Same fix as the
+                Blackjack leaderboard's arrow column, just left-anchored
+                here instead of right-anchored. */}
+            {content.seed != null && (
+              <span className="w-4 shrink-0 text-[9px] font-normal tabular-nums opacity-60">
+                {content.seed}
+              </span>
+            )}
+            <span className="truncate flex-1 min-w-0">{content.label}</span>
+          </span>
           {content.score !== null && <span className="tabular-nums shrink-0">{content.score}</span>}
           {/* shrink-0, not flex-1 like the label - bg-clip-text needs a
               box sized to the text itself, not stretched to fill the
