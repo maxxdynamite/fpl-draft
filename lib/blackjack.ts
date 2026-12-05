@@ -42,17 +42,11 @@ export type BlackjackStatus =
   | "under-target"
   | "miles-off";
 
-// A pick's own this-gameweek goals, alongside the season-cumulative
-// Player it extends - lets the UI highlight the specific avatar(s) that
-// actually scored this gameweek, not just flag the participant as a
-// whole (BlackjackParticipant.goalsThisGw already covers that).
-export type BlackjackPick = Player & { goalsThisGw: number };
-
 export type BlackjackParticipant = {
   entryId: number;
   managerName: string;
   teamName: string;
-  players: BlackjackPick[] | null; // null until picks are submitted
+  players: Player[] | null; // null until picks are submitted
   totalGoals: number;
   goalsThisGw: number; // goals from this participant's picks in the current gameweek only, not the season total
   allScored: boolean; // every pick has scored at least once
@@ -243,13 +237,6 @@ export async function getBlackjackLeaderboard(): Promise<BlackjackParticipant[]>
     const goalsThisGw = validPicks
       ? Math.min(totalGoals, validPicks.reduce((sum, p) => sum + (gwGoalsByPlayerId.get(p.id) ?? 0), 0))
       : 0;
-    // Each pick's own this-gameweek goals, same conservative per-player
-    // clamp as the aggregate above (never exceed that player's own season
-    // total) - lets the card highlight exactly which avatar(s) actually
-    // scored this gameweek, not just that someone on the team did.
-    const picksWithGoalsThisGw: BlackjackPick[] | null = validPicks
-      ? validPicks.map((p) => ({ ...p, goalsThisGw: Math.min(p.goals, gwGoalsByPlayerId.get(p.id) ?? 0) }))
-      : null;
     const allScored = validPicks ? validPicks.every((p) => p.goals > 0) : false;
     const status: BlackjackStatus = validPicks
       ? computeStatus(totalGoals, allScored, gameweek)
@@ -259,7 +246,7 @@ export async function getBlackjackLeaderboard(): Promise<BlackjackParticipant[]>
       entryId: manager.entryId,
       managerName: manager.managerName,
       teamName: manager.teamName,
-      players: picksWithGoalsThisGw,
+      players: validPicks,
       totalGoals,
       goalsThisGw,
       allScored,

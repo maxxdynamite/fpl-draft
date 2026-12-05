@@ -213,19 +213,9 @@ export function BlackjackParticipantCard({
                   >
                     {player.club.shortName}
                   </p>
-                  {/* Gradient + bold specifically for a pick that scored
-                      THIS gameweek, not whoever the manager's aggregate
-                      goalsThisGw flags - a manager can have 4 picks and
-                      only one of them actually scored, so the highlight
-                      has to be per-player, not borrowed from the card's
-                      own headline total. */}
                   <p
                     className={`text-xs font-bold tabular-nums mt-0.5 transition-opacity ${
-                      playerGreyed
-                        ? "opacity-40"
-                        : player.goalsThisGw > 0
-                          ? "bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent"
-                          : ""
+                      playerGreyed ? "opacity-40" : ""
                     }`}
                   >
                     {player.goals}
