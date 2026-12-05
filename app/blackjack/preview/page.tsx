@@ -5,8 +5,8 @@ import {
   computeStatus,
   TOTAL_GAMEWEEKS,
   type BlackjackParticipant,
+  type BlackjackPick,
 } from "@/lib/blackjack";
-import type { Player } from "@/lib/players";
 
 // Dev-only style preview, not linked from anywhere in the real nav - hits
 // every status/qualification combination with real player photos so
@@ -33,7 +33,8 @@ function player(
   position: string,
   code: number,
   goals: number,
-): Player {
+  goalsThisGw: number = 0,
+): BlackjackPick {
   return {
     id,
     name,
@@ -42,6 +43,7 @@ function player(
     goals,
     photoUrl: `https://resources.premierleague.com/premierleague25/photos/players/110x140/${code}.png`,
     status: "a",
+    goalsThisGw,
   };
 }
 
@@ -49,7 +51,7 @@ function buildParticipant(
   entryId: number,
   managerName: string,
   teamName: string,
-  players: Player[] | null,
+  players: BlackjackPick[] | null,
   gameweek: number = PREVIEW_GAMEWEEK,
   goalsThisGw: number = 0,
 ): BlackjackParticipant {
@@ -216,7 +218,10 @@ const scenarios: BlackjackParticipant[] = [
     "On pace + qualified",
     "8 goals, all 4 scored",
     [
-      player(428, "Cunha", "MUN", 16, "MID", 430871, 3),
+      // goalsThisGw: 2 on Cunha specifically - also demonstrates the
+      // per-player gradient highlight (BlackjackParticipantCard), not
+      // just the participant-level "+N this GW" chip.
+      player(428, "Cunha", "MUN", 16, "MID", 430871, 3, 2),
       player(208, "Sarr", "CRY", 8, "MID", 232185, 2),
       player(248, "Beto", "EVE", 9, "FWD", 486385, 2),
       player(426, "B.Fernandes", "MUN", 16, "MID", 141746, 1),

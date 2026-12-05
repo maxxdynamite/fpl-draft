@@ -53,13 +53,15 @@ export function BlackjackLeaderboard({
                 </span>
                 {p.allScored && <QualifiedBadge size="sm" />}
               </span>
-              {/* Same ▲N gradient indicator as the full BlackjackParticipantCard -
-                  hidden rather than shown as "▲0" for the same reason: most
-                  entries on a given gameweek have nothing to report, and
-                  showing that on every row would be noise, not signal. */}
+              {/* Arrow only, no count - this compact list just needs to
+                  flag "scored this gameweek", not repeat the number (the
+                  full card already shows exactly who/how much). Hidden
+                  entirely rather than shown dim/grey for the same reason
+                  as the card's own ▲N: most rows on a given gameweek have
+                  nothing to report, and its presence is the signal. */}
               {!isBust && p.goalsThisGw > 0 && (
-                <span className="shrink-0 text-[10px] font-extrabold tabular-nums bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent">
-                  ▲{p.goalsThisGw}
+                <span className="shrink-0 text-[10px] font-extrabold bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent">
+                  ▲
                 </span>
               )}
               <span

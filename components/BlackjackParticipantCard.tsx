@@ -123,18 +123,9 @@ export function BlackjackParticipantCard({
               ▲{participant.goalsThisGw}
             </span>
           )}
-          {/* Same brand gradient as the ▲N indicator right next to it -
-              echoes "this manager scored this gameweek" in the headline
-              number itself, not just the small arrow. Bust always wins
-              regardless (a busted hand's tally is dead, not a highlight),
-              same precedence the rest of this card already uses. */}
           <span
             className={`text-4xl font-extrabold tabular-nums tracking-tight ${
-              isBust
-                ? "text-zinc-400 dark:text-zinc-500"
-                : participant.goalsThisGw > 0
-                  ? "bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent"
-                  : ""
+              isBust ? "text-zinc-400 dark:text-zinc-500" : ""
             }`}
           >
             {participant.totalGoals}
@@ -222,9 +213,19 @@ export function BlackjackParticipantCard({
                   >
                     {player.club.shortName}
                   </p>
+                  {/* Gradient + bold specifically for a pick that scored
+                      THIS gameweek, not whoever the manager's aggregate
+                      goalsThisGw flags - a manager can have 4 picks and
+                      only one of them actually scored, so the highlight
+                      has to be per-player, not borrowed from the card's
+                      own headline total. */}
                   <p
                     className={`text-xs font-bold tabular-nums mt-0.5 transition-opacity ${
-                      playerGreyed ? "opacity-40" : ""
+                      playerGreyed
+                        ? "opacity-40"
+                        : player.goalsThisGw > 0
+                          ? "bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent"
+                          : ""
                     }`}
                   >
                     {player.goals}
