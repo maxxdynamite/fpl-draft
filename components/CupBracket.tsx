@@ -132,7 +132,6 @@ type PairContent = {
   tiles: [TileContent, TileContent];
   // Label shown above tiles[0] specifically - only ever "Bye" today.
   topLabel: string | null;
-  live: boolean;
   status: "upcoming" | "live" | "completed";
   detail: DetailContent | null;
 };
@@ -174,7 +173,6 @@ function buildUnseededViewModel(): ViewModel {
     id,
     tiles: [seedTile(seeds[0]), seedTile(seeds[1])],
     topLabel: null,
-    live: false,
     status: "upcoming",
     detail: null,
   }));
@@ -183,7 +181,6 @@ function buildUnseededViewModel(): ViewModel {
     id,
     tiles: [blankTile(), blankTile()],
     topLabel: null,
-    live: false,
     status: "upcoming",
     detail: null,
   });
@@ -278,7 +275,6 @@ function pairFromMatch(match: CupMatch): PairContent {
     id: match.id,
     tiles: [tileA, tileB],
     topLabel: null,
-    live: match.status === "live",
     status: match.status,
     detail,
   };
@@ -458,7 +454,6 @@ function MatchCard({
   id,
   tiles,
   topLabel,
-  live,
   detail,
   expanded,
   onToggle,
@@ -468,7 +463,6 @@ function MatchCard({
   id: string;
   tiles: [TileContent, TileContent];
   topLabel: string | null;
-  live: boolean;
   detail: DetailContent | null;
   expanded: boolean;
   onToggle: () => void;
@@ -484,12 +478,6 @@ function MatchCard({
   // earlier version of this compound its own error on every recompute.
   return (
     <div ref={registerRef(id)} className="relative">
-      {live && (
-        <span
-          className="cup-live absolute -left-2 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-[#00ff85]"
-          aria-hidden="true"
-        />
-      )}
       <div
         role={clickable ? "button" : undefined}
         tabIndex={clickable ? 0 : undefined}
@@ -544,7 +532,6 @@ function Column({
             id={pair.id}
             tiles={pair.tiles}
             topLabel={pair.topLabel}
-            live={pair.live}
             detail={pair.detail}
             expanded={expandedId === pair.id}
             onToggle={() => onToggle(pair.id)}
