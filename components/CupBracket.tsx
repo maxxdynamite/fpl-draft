@@ -361,9 +361,16 @@ function Tile({
               this tile can have, not just the neutral one. Sits before
               the name, not after - a seed reads as "their rank", which
               belongs in front of who it describes, same as a real
-              tournament bracket's own seeding convention. */}
+              tournament bracket's own seeding convention.
+              Fixed width + right-aligned, not just shrink-0 - a 1-digit
+              seed (e.g. "9") and a 2-digit one (e.g. "14") are different
+              widths otherwise, which shifts where the name starts right
+              next to it. Right-aligning within a fixed box instead means
+              every seed's own digits end at the same point regardless of
+              count, so the name after it always starts flush in the same
+              spot - same fix as the Blackjack leaderboard's arrow column. */}
           {content.seed != null && (
-            <span className="shrink-0 text-[9px] font-normal tabular-nums opacity-60">
+            <span className="w-4 shrink-0 text-right text-[9px] font-normal tabular-nums opacity-60">
               {content.seed}
             </span>
           )}
