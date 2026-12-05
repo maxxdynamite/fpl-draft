@@ -53,6 +53,15 @@ export function BlackjackLeaderboard({
                 </span>
                 {p.allScored && <QualifiedBadge size="sm" />}
               </span>
+              {/* Same ▲N gradient indicator as the full BlackjackParticipantCard -
+                  hidden rather than shown as "▲0" for the same reason: most
+                  entries on a given gameweek have nothing to report, and
+                  showing that on every row would be noise, not signal. */}
+              {!isBust && p.goalsThisGw > 0 && (
+                <span className="shrink-0 text-[10px] font-extrabold tabular-nums bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent">
+                  ▲{p.goalsThisGw}
+                </span>
+              )}
               <span
                 className={`tabular-nums font-bold ${
                   isBust ? "text-zinc-400 dark:text-zinc-500" : ""

@@ -123,9 +123,18 @@ export function BlackjackParticipantCard({
               ▲{participant.goalsThisGw}
             </span>
           )}
+          {/* Same brand gradient as the ▲N indicator right next to it -
+              echoes "this manager scored this gameweek" in the headline
+              number itself, not just the small arrow. Bust always wins
+              regardless (a busted hand's tally is dead, not a highlight),
+              same precedence the rest of this card already uses. */}
           <span
             className={`text-4xl font-extrabold tabular-nums tracking-tight ${
-              isBust ? "text-zinc-400 dark:text-zinc-500" : ""
+              isBust
+                ? "text-zinc-400 dark:text-zinc-500"
+                : participant.goalsThisGw > 0
+                  ? "bg-gradient-to-r from-[#00ff85] to-[#04f5ff] bg-clip-text text-transparent"
+                  : ""
             }`}
           >
             {participant.totalGoals}
