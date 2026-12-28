@@ -38,7 +38,15 @@ export default async function DraftLayout({ children }: LayoutProps<"/draft">) {
             both rows to the same height keeps "Gameweek N" and the
             content below it aligned across the two sections regardless
             of what sits next to the title. */}
-        <div className="flex items-center gap-4 h-10">
+        {/* justify-between only below sm, reset back to the packed-left
+            default (justify-normal) at sm and up - below sm, DraftCountdown
+            is hidden so this row only ever has two children (the title
+            group and DraftSubNav), and there's real slack between them on
+            a phone (the ~60px noted below) that reads better pushed to
+            the row's own right edge than left as a gap. At sm+, a third
+            child (DraftCountdown) can be present too, and the existing
+            packed-together-on-the-left layout there is unchanged. */}
+        <div className="flex items-center justify-between gap-4 h-10 sm:justify-normal">
           <div className="flex items-baseline gap-2">
             <GameweekHeading gameweekNumber={gameweekNumber} />
             <GameweekStatusLabel status={status} />
