@@ -29,18 +29,11 @@ export default async function BlackjackLayout({ children }: LayoutProps<"/blackj
 
   return (
     <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-4 sm:pb-6">
-      {/* "Gameweek N" + status + the pill don't all fit on one line on a
-          phone - PROVISIONAL (11 chars, the longest of the three status
-          words) pushes the row to ~450px of content in as little as
-          ~340px of space below sm, which wrapped mid-phrase rather than
-          as a clean second line. Stacked (flex-col) below sm avoids that
-          entirely - items-start so the pill sizes to its own content
-          instead of stretching full-width under flex-col's default
-          stretch. sm:h-10 (not a bare h-10) still matches the Draft
-          section's title row once back to one row - see that comment for
-          why the heights need to line up - but only applies once there's
-          room for one row again. */}
-      <div className="flex flex-col items-start gap-2 mb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:h-10">
+      {/* h-10 matches the Draft section's title row - its DraftSubNav
+          sibling is naturally taller than a bare h1, and pinning both rows
+          to the same explicit height keeps "Gameweek N" and the content
+          below it aligned across the two sections. */}
+      <div className="flex items-center justify-between gap-4 mb-5 h-10">
         <div className="flex items-baseline gap-2">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
             Gameweek {gameweekNumber}
