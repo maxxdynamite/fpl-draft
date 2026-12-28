@@ -134,8 +134,8 @@ const scenarios: BlackjackParticipant[] = [
   // 21 goals with one pick still on 0 is a dead end regardless of
   // gameweek (see computeStatus) - reads as "bust" here at GW15 already,
   // not just once the season ends. That's also what excludes it from
-  // Blackjack pot eligibility (lib/money.ts, app/money/page.tsx both key
-  // off status !== "bust").
+  // Blackjack pot eligibility (app/money/page.tsx keys off
+  // status !== "bust").
   buildParticipant(4, "21, unqualified — reads as Bust", "Hit the number, one pick on 0", [
     player(78, "Kroupi.Jr", "BOU", 3, "MID", 560262, 10),
     player(136, "Welbeck", "CHE", 6, "FWD", 50175, 7),

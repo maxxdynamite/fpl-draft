@@ -109,9 +109,9 @@ export async function getGameweekGoalsByPlayerId(gameweek: number): Promise<Map<
 //    happens - the zero-scoring pick either eventually scores (pushing
 //    the total to 22+, an eventual real bust) or never does (ending
 //    unqualified at 21) - there is no path from here to a real win, ever.
-//    lib/money.ts and app/money/page.tsx both gate Blackjack pot
-//    eligibility on status !== "bust", so this is also what correctly
-//    excludes these participants from the pot once the season's done.
+//    app/money/page.tsx gates Blackjack pot eligibility on status !==
+//    "bust", so this is also what correctly excludes these participants
+//    from the pot once the season's done.
 // 4. totalGoals === 21 && allScored: sitting exactly on the winning
 //    number. Only reads as the real "blackjack" win once the season is
 //    actually over (currentGameweek >= TOTAL_GAMEWEEKS) - before that,
@@ -157,10 +157,11 @@ export function computeStatus(
 }
 
 // The actual Blackjack pot winner: highest totalGoals among everyone who
-// isn't bust, ties broken by lower entryId. Shared between here (to know
-// whose status becomes "winner" below) and lib/money.ts's blackjackPotRule
-// (who actually gets paid) - both need to agree on exactly the same
-// person, so there's one implementation, not two that could drift.
+// isn't bust, ties broken by lower entryId. Used below (applyWinnerStatus)
+// to decide whose status becomes "winner". Note: app/money/page.tsx computes
+// its own pot leader separately rather than calling this, with one extra
+// guard (excludes players === null, i.e. "no-picks") that this function
+// doesn't have - worth reconciling if that ever causes the two to disagree.
 export function findBlackjackWinner<T extends { entryId: number; totalGoals: number; status: string }>(
   participants: T[],
 ): T | null {

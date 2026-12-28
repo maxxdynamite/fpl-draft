@@ -3,12 +3,13 @@ import { getLiveGameweek, computeGameweekStatus } from "@/lib/liveGwScores";
 import { GameweekStatusLabel } from "@/components/GameweekStatusLabel";
 
 export default async function MoneyLayout({ children }: LayoutProps<"/money">) {
-  // Real Premier League calendar - same source Money's own pot rules use
-  // to decide seasonOver (lib/money.ts), not the Draft section's separate,
-  // out-of-sync competition schedule. Status pill, though, comes from
-  // computeGameweekStatus - see its own comment (lib/liveGwScores.ts) for
-  // why every section's pill is built from the same source regardless of
-  // where each page's own gameweek NUMBER comes from.
+  // Real Premier League calendar - same source Money's own pot rules
+  // (app/money/page.tsx) use to decide seasonComplete, not the Draft
+  // section's separate, out-of-sync competition schedule. Status pill,
+  // though, comes from computeGameweekStatus - see its own comment
+  // (lib/liveGwScores.ts) for why every section's pill is built from the
+  // same source regardless of where each page's own gameweek NUMBER
+  // comes from.
   const [{ currentGameweek }, liveGameweek] = await Promise.all([
     getPlayersData(),
     getLiveGameweek(),
