@@ -71,20 +71,26 @@ export default async function MoneyPage() {
     };
   });
 
-  // Cup pot - winner takes all, settles whenever a champion's actually
-  // crowned (can happen well before gameweek 38 - the Cup itself finishes
-  // around Christmas). Everyone stays at £0 until then; bracket elimination
+  // Cup pot - winner takes it all except the runner-up's own stake, which
+  // just comes back to them (net £0) rather than feeding the winner's
+  // payout too. Settles whenever a champion's actually crowned (can
+  // happen well before gameweek 38 - the Cup itself finishes around
+  // Christmas). Everyone stays at £0 until then; bracket elimination
   // doesn't have a meaningful "currently leading" projection the way a
   // points total does, so there's nothing sensible to show early anyway.
   const bracket = resolveCupBracket({ managers, gwScores, liveGameweek });
-  const cupRows: PotRow[] = managers.map((m) => ({
-    entryId: m.entryId,
-    managerName: m.managerName,
-    net:
-      bracket.champion?.entryId === m.entryId
-        ? CUP_ENTRY * (managers.length - 1)
-        : -CUP_ENTRY,
-  }));
+  const cupRows: PotRow[] = managers.map((m) => {
+    if (bracket.champion?.entryId === m.entryId) {
+      // Pot minus the runner-up's own refunded entry: CUP_ENTRY * length
+      // collected in total, CUP_ENTRY refunded to the runner-up, the rest
+      // to the champion - net of their own entry is length - 2 stakes.
+      return { entryId: m.entryId, managerName: m.managerName, net: CUP_ENTRY * (managers.length - 2) };
+    }
+    if (bracket.runnerUp?.entryId === m.entryId) {
+      return { entryId: m.entryId, managerName: m.managerName, net: 0 };
+    }
+    return { entryId: m.entryId, managerName: m.managerName, net: -CUP_ENTRY };
+  });
 
   // Blackjack pot - winner takes all. A busted total can't win even if
   // it's numerically highest, and nobody counts as "leading" until at

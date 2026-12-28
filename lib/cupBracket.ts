@@ -51,6 +51,10 @@ export type CupBracketData = {
   rounds: { r1: CupMatch[]; qf: CupMatch[]; sf: CupMatch[] };
   final: CupMatch;
   champion: CupParticipant | null;
+  // The final's loser - distinct from every other eliminated entrant
+  // because the Cup pot rule gives them their entry fee back rather than
+  // treating them as a plain loss (see app/money/page.tsx's cupRows).
+  runnerUp: CupParticipant | null;
 };
 
 function emptySlot(sourceMatchId: string | null = null): CupSlot {
@@ -282,6 +286,7 @@ export function resolveCupBracket(input: ResolveCupBracketInput): CupBracketData
       rounds: { r1: [], qf: [], sf: [] },
       final: emptyFinal,
       champion: null,
+      runnerUp: null,
     };
   }
 
@@ -312,5 +317,14 @@ export function resolveCupBracket(input: ResolveCupBracketInput): CupBracketData
           ?.participant ?? null)
       : null;
 
-  return { seeded: true, byes, rounds: { r1, qf, sf }, final, champion };
+  // The other final slot - guaranteed a non-null participant whenever
+  // champion is non-null, since resolveMatch only completes a match once
+  // both slots are filled.
+  const runnerUp =
+    final.status === "completed" && final.winnerEntryId != null
+      ? (final.slots.find((s) => s.participant?.entryId !== final.winnerEntryId)
+          ?.participant ?? null)
+      : null;
+
+  return { seeded: true, byes, rounds: { r1, qf, sf }, final, champion, runnerUp };
 }
