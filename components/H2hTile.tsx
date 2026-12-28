@@ -304,6 +304,7 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
   const [showAllGameweeks, setShowAllGameweeks] = useState(false);
   const { teamA, teamB, history, latestScoresFinished } = matchup;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const crossfadeRef = useRef<HTMLDivElement>(null);
   // Sane defaults before the first measurement lands, so nothing renders
   // at 0 width for a frame.
   const [columnWidth, setColumnWidth] = useState(32);
@@ -356,23 +357,51 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
     area.scrollLeft = shiftColumns * (columnWidth + COLUMN_GAP);
   }, [showAllGameweeks, latestGw, columnWidth]);
 
+  // iOS Safari confirmed (on-device) to leave a stale sliver of this
+  // layer's own pre-transition paint behind after the clip-path
+  // transition settles to "closed" - and it only clears once some
+  // unrelated part of the page forces a repaint (e.g. opening a
+  // different H2H card). That rules out a wrong end-value (fixed by the
+  // calc(100% + 2px) overshoot below, kept as a no-cost safety net) and
+  // points at a WebKit compositor bug instead: this layer's cached bitmap
+  // just never gets reflushed on its own. A plain forced reflow
+  // (offsetHeight) flushes layout, but doesn't reliably force WebKit to
+  // redraw an already-rasterized *composited* layer, which is the stage
+  // that's actually stuck - so this also nudges the element's own
+  // transform by an imperceptible sub-pixel amount, the standard
+  // technique for forcing a stuck GPU layer to recomposite, then removes
+  // it next frame (a nudge, not a lasting change).
+  useEffect(() => {
+    const el = crossfadeRef.current;
+    if (!el) return;
+    function handleTransitionEnd(e: TransitionEvent) {
+      if (e.target !== el || e.propertyName !== "clip-path") return;
+      // e.target, not the outer `el` - same element (just confirmed
+      // above), but reading it this way keeps it typed non-null without
+      // relying on narrowing surviving across the nested closures below.
+      const node = e.target as HTMLDivElement;
+      void node.offsetHeight;
+      node.style.transform = "translateZ(0.01px)";
+      requestAnimationFrame(() => {
+        node.style.transform = "";
+      });
+    }
+    el.addEventListener("transitionend", handleTransitionEnd);
+    return () => el.removeEventListener("transitionend", handleTransitionEnd);
+  }, []);
+
   return (
     <div className="relative rounded-2xl shadow-[var(--shadow-soft)] ring-1 ring-black/[0.03] dark:ring-white/[0.06] overflow-hidden">
       <div className="absolute inset-0 bg-white dark:bg-zinc-900" />
-      {/* calc(100% + 2px), not a bare 100% - a card's real height is
-          whatever its own content (team names, badges) makes it, so it's
-          rarely a whole pixel. Transitioning clip-path to exactly "100%
-          of an N.6px box" asks the compositor to land on a fractional
-          pixel; mobile browsers sometimes round that a hair short on the
-          way to "closed", leaving a 1-2px sliver of this gradient still
-          showing at the bottom instead of fully clipping away - only on
-          whichever cards' measured height happens to fall on the wrong
-          side of that rounding. The +2px overshoot pushes the clip
-          boundary past the box's own bottom edge regardless, so there's
-          no fractional target left to round short of; harmless since the
-          parent's own overflow-hidden/rounded-2xl already clips anything
-          that would otherwise extend past the card itself. */}
+      {/* calc(100% + 2px), not a bare 100% - cheap insurance against the
+          compositor rounding the transition's end value a hair short of
+          "fully closed" on a card whose real (content-dependent) height
+          isn't a whole pixel. Confirmed on-device this wasn't the whole
+          story though (see the transitionend handler above, which handles
+          the actual confirmed cause) - kept anyway since it's free and
+          can't hurt. */}
       <div
+        ref={crossfadeRef}
         className={`absolute inset-0 bg-gradient-to-br from-[#00ff85] to-[#04f5ff] transition-[clip-path] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
           showAllGameweeks
             ? "[clip-path:inset(0%_0%_0%_0%)]"
