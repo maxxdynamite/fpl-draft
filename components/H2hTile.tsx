@@ -304,7 +304,7 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
   const [showAllGameweeks, setShowAllGameweeks] = useState(false);
   const { teamA, teamB, history, latestScoresFinished } = matchup;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const crossfadeRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   // Sane defaults before the first measurement lands, so nothing renders
   // at 0 width for a frame.
   const [columnWidth, setColumnWidth] = useState(32);
@@ -357,51 +357,50 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
     area.scrollLeft = shiftColumns * (columnWidth + COLUMN_GAP);
   }, [showAllGameweeks, latestGw, columnWidth]);
 
-  // iOS Safari confirmed (on-device) to leave a stale sliver of this
-  // layer's own pre-transition paint behind after the clip-path
-  // transition settles to "closed" - and it only clears once some
-  // unrelated part of the page forces a repaint (e.g. opening a
-  // different H2H card). That rules out a wrong end-value (fixed by the
-  // calc(100% + 2px) overshoot below, kept as a no-cost safety net) and
-  // points at a WebKit compositor bug instead: this layer's cached bitmap
-  // just never gets reflushed on its own. A plain forced reflow
-  // (offsetHeight) flushes layout, but doesn't reliably force WebKit to
-  // redraw an already-rasterized *composited* layer, which is the stage
-  // that's actually stuck - so this also nudges the element's own
-  // transform by an imperceptible sub-pixel amount, the standard
-  // technique for forcing a stuck GPU layer to recomposite, then removes
-  // it next frame (a nudge, not a lasting change).
+  // iOS Safari confirmed (on-device, by the user) to leave a stale sliver
+  // of this card's pre-close content behind after All Gameweeks closes -
+  // every closed-state style was independently confirmed correct (opacity,
+  // visibility, clip-path all compute as expected), and the same user
+  // confirmed pinch-zooming makes it vanish. Pinch-zoom forces iOS to
+  // recompute and repaint the whole page outside its normal pipeline -
+  // that it clears the sliver points at a stale GPU-composited layer that
+  // never gets reflushed on its own, not a wrong end-value anywhere. This
+  // can't be reproduced in automated testing (tried against a real
+  // production build in both Chromium and genuine WebKit - clean both
+  // times), since neither drives an actual iOS touch/zoom pipeline, so
+  // this nudges the whole card - not a single inner layer, closer to what
+  // a pinch-zoom actually forces - shortly after closing: 450ms covers
+  // every crossfade in this card (380ms clip-path is the longest), nudges
+  // the card's own transform by an imperceptible sub-pixel amount to force
+  // a recomposite, then reverts it next frame (a nudge, not a lasting
+  // change).
   useEffect(() => {
-    const el = crossfadeRef.current;
+    if (showAllGameweeks) return;
+    const el = cardRef.current;
     if (!el) return;
-    function handleTransitionEnd(e: TransitionEvent) {
-      if (e.target !== el || e.propertyName !== "clip-path") return;
-      // e.target, not the outer `el` - same element (just confirmed
-      // above), but reading it this way keeps it typed non-null without
-      // relying on narrowing surviving across the nested closures below.
-      const node = e.target as HTMLDivElement;
-      void node.offsetHeight;
-      node.style.transform = "translateZ(0.01px)";
+    const timer = setTimeout(() => {
+      void el.offsetHeight;
+      el.style.transform = "translateZ(0.01px)";
       requestAnimationFrame(() => {
-        node.style.transform = "";
+        el.style.transform = "";
       });
-    }
-    el.addEventListener("transitionend", handleTransitionEnd);
-    return () => el.removeEventListener("transitionend", handleTransitionEnd);
-  }, []);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [showAllGameweeks]);
 
   return (
-    <div className="relative rounded-2xl shadow-[var(--shadow-soft)] ring-1 ring-black/[0.03] dark:ring-white/[0.06] overflow-hidden">
+    <div
+      ref={cardRef}
+      className="relative rounded-2xl shadow-[var(--shadow-soft)] ring-1 ring-black/[0.03] dark:ring-white/[0.06] overflow-hidden"
+    >
       <div className="absolute inset-0 bg-white dark:bg-zinc-900" />
       {/* calc(100% + 2px), not a bare 100% - cheap insurance against the
           compositor rounding the transition's end value a hair short of
           "fully closed" on a card whose real (content-dependent) height
-          isn't a whole pixel. Confirmed on-device this wasn't the whole
-          story though (see the transitionend handler above, which handles
-          the actual confirmed cause) - kept anyway since it's free and
-          can't hurt. */}
+          isn't a whole pixel. The real on-device cause turned out to be
+          elsewhere though (see the card-wide repaint nudge above) - kept
+          anyway since it's free and can't hurt. */}
       <div
-        ref={crossfadeRef}
         className={`absolute inset-0 bg-gradient-to-br from-[#00ff85] to-[#04f5ff] transition-[clip-path] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
           showAllGameweeks
             ? "[clip-path:inset(0%_0%_0%_0%)]"
