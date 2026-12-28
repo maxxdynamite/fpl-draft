@@ -1,6 +1,7 @@
 import { DraftSubNav } from "@/components/DraftSubNav";
 import { DraftCountdown } from "@/components/DraftCountdown";
 import { GameweekStatusLabel, type GameweekStatus } from "@/components/GameweekStatusLabel";
+import { GameweekHeading } from "@/components/GameweekHeading";
 import { getCurrentGameweek } from "@/lib/gameweek";
 import { getLiveGameweek, computeGameweekStatus } from "@/lib/liveGwScores";
 import { getDraftSchedule } from "@/lib/leagueInfo";
@@ -39,9 +40,7 @@ export default async function DraftLayout({ children }: LayoutProps<"/draft">) {
             of what sits next to the title. */}
         <div className="flex items-center gap-4 h-10">
           <div className="flex items-baseline gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
-              Gameweek {gameweekNumber}
-            </h1>
+            <GameweekHeading gameweekNumber={gameweekNumber} />
             <GameweekStatusLabel status={status} />
           </div>
           <DraftSubNav />

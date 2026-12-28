@@ -3,6 +3,7 @@ import { isPickingWindowOpen } from "@/lib/pickingWindow";
 import { getLiveGameweek, computeGameweekStatus } from "@/lib/liveGwScores";
 import { effectiveGameweek } from "@/lib/blackjack";
 import { GameweekStatusLabel, type GameweekStatus } from "@/components/GameweekStatusLabel";
+import { GameweekHeading } from "@/components/GameweekHeading";
 import { BlackjackHeaderAction } from "@/components/BlackjackHeaderAction";
 
 export default async function BlackjackLayout({ children }: LayoutProps<"/blackjack">) {
@@ -35,16 +36,11 @@ export default async function BlackjackLayout({ children }: LayoutProps<"/blackj
           below it aligned across the two sections. */}
       <div className="flex items-center justify-between gap-4 mb-5 h-10">
         <div className="flex items-baseline gap-2">
-          {/* "GW N" below sm, "Gameweek N" at sm and up - "Gameweek N" +
-              PROVISIONAL (the longest status word) + the Make Your Picks
-              pill don't fit on one line on a phone otherwise. Two spans
-              swapped by CSS, not a client component picking one at
-              runtime - stays a plain server-rendered h1, no hydration
-              mismatch risk. */}
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
-            <span className="sm:hidden">GW {gameweekNumber}</span>
-            <span className="hidden sm:inline">Gameweek {gameweekNumber}</span>
-          </h1>
+          {/* GameweekHeading abbreviates to GW{N} below sm - needed here
+              specifically because "Gameweek N" + PROVISIONAL (the longest
+              status word) + the Make Your Picks pill don't fit on one
+              line on a phone otherwise. */}
+          <GameweekHeading gameweekNumber={gameweekNumber} />
           <GameweekStatusLabel status={status} />
         </div>
         <BlackjackHeaderAction pickingWindowOpen={pickingWindowOpen} />

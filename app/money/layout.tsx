@@ -1,6 +1,7 @@
 import { getPlayersData } from "@/lib/players";
 import { getLiveGameweek, computeGameweekStatus } from "@/lib/liveGwScores";
 import { GameweekStatusLabel } from "@/components/GameweekStatusLabel";
+import { GameweekHeading } from "@/components/GameweekHeading";
 
 export default async function MoneyLayout({ children }: LayoutProps<"/money">) {
   // Real Premier League calendar - same source Money's own pot rules
@@ -26,9 +27,7 @@ export default async function MoneyLayout({ children }: LayoutProps<"/money">) {
           row has no second flex child of its own to align against. */}
       <div className="flex items-center mb-5 h-10">
         <div className="flex items-baseline gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
-            Gameweek {gameweekNumber}
-          </h1>
+          <GameweekHeading gameweekNumber={gameweekNumber} />
           <GameweekStatusLabel status={status} />
         </div>
       </div>
