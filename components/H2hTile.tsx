@@ -359,11 +359,24 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
   return (
     <div className="relative rounded-2xl shadow-[var(--shadow-soft)] ring-1 ring-black/[0.03] dark:ring-white/[0.06] overflow-hidden">
       <div className="absolute inset-0 bg-white dark:bg-zinc-900" />
+      {/* calc(100% + 2px), not a bare 100% - a card's real height is
+          whatever its own content (team names, badges) makes it, so it's
+          rarely a whole pixel. Transitioning clip-path to exactly "100%
+          of an N.6px box" asks the compositor to land on a fractional
+          pixel; mobile browsers sometimes round that a hair short on the
+          way to "closed", leaving a 1-2px sliver of this gradient still
+          showing at the bottom instead of fully clipping away - only on
+          whichever cards' measured height happens to fall on the wrong
+          side of that rounding. The +2px overshoot pushes the clip
+          boundary past the box's own bottom edge regardless, so there's
+          no fractional target left to round short of; harmless since the
+          parent's own overflow-hidden/rounded-2xl already clips anything
+          that would otherwise extend past the card itself. */}
       <div
         className={`absolute inset-0 bg-gradient-to-br from-[#00ff85] to-[#04f5ff] transition-[clip-path] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
           showAllGameweeks
             ? "[clip-path:inset(0%_0%_0%_0%)]"
-            : "[clip-path:inset(100%_0%_0%_0%)]"
+            : "[clip-path:inset(calc(100%_+_2px)_0%_0%_0%)]"
         }`}
       />
       {/* shadow-[var(--shadow-soft)]'s dark-mode inset top highlight (the
