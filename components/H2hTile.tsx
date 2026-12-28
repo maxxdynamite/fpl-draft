@@ -305,6 +305,7 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
   const { teamA, teamB, history, latestScoresFinished } = matchup;
   const scrollRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const badgesWrapperRef = useRef<HTMLDivElement>(null);
   // Sane defaults before the first measurement lands, so nothing renders
   // at 0 width for a frame.
   const [columnWidth, setColumnWidth] = useState(32);
@@ -357,21 +358,26 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
     area.scrollLeft = shiftColumns * (columnWidth + COLUMN_GAP);
   }, [showAllGameweeks, latestGw, columnWidth]);
 
-  // On-device (confirmed by the user, both the original bug and a
-  // follow-up): on the affected cards, the close transition doesn't
-  // actually animate at all on iOS - it freezes on the open frame, then
-  // the fix below forces a correct final frame once its timer fires,
-  // which reads as "shows the sliver, then cuts" rather than a fade. A
-  // CSS transition that's meant to play but instead snaps straight to
-  // its end value is the classic symptom of the browser never having
-  // registered a genuine "before" paint to transition from - this forces
-  // that registration synchronously, right as the state flips and before
-  // the browser's next paint, so the real transition has a chance to
-  // actually play on these cards instead of freezing.
+  // On-device (confirmed by the user across two rounds): the gradient
+  // wipe (clip-path) animates fine - it's specifically this badges + All
+  // Gameweeks scroll-strip wrapper (badgesWrapperRef, below) that freezes
+  // on its open frame instead of fading, on the affected cards only. The
+  // one thing distinguishing this element from every other crossfading
+  // layer in the card is the combination it carries: overflow-x-auto
+  // (its own scroll region) plus a dynamic mask-image - exactly the kind
+  // of element iOS most commonly promotes to its own persistent
+  // compositing layer, and the kind most prone to that layer's
+  // transitions getting skipped rather than played. A transition that's
+  // meant to play but instead snaps straight to its end value is the
+  // classic symptom of the browser never registering a genuine "before"
+  // paint to transition from - this forces that registration
+  // synchronously on this specific element, right as the state flips and
+  // before the browser's next paint, so its own transition has a real
+  // chance to play instead of freezing. (Also still reflows the whole
+  // card - cheap, and the earlier fix's reasoning for it still holds.)
   useLayoutEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-    void el.offsetHeight;
+    cardRef.current && void cardRef.current.offsetHeight;
+    badgesWrapperRef.current && void badgesWrapperRef.current.offsetHeight;
   }, [showAllGameweeks]);
 
   // Belt-and-suspenders on top of the reflow above, in case that alone
@@ -379,18 +385,19 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
   // recompute and repaint the whole page outside its normal pipeline) was
   // separately confirmed to clear a stuck sliver that otherwise lingers
   // forever, pointing at a stale GPU-composited layer that doesn't
-  // reflush on its own in addition to the above. Neither this nor the
-  // reflow above can be verified against real iOS hardware (tried against
-  // an actual production build in both Chromium and genuine WebKit -
-  // clean both times, since neither drives a real touch/zoom pipeline),
-  // so this stays as a safety net rather than the primary fix. Nudges the
-  // whole card - not one inner layer, closer to what a pinch-zoom
-  // actually forces - 450ms after closing (covers every crossfade in this
-  // card; 380ms clip-path is the longest), by briefly changing its own
-  // transform by an imperceptible sub-pixel amount to force a recomposite.
+  // reflush on its own in addition to the above. Targets this specific
+  // wrapper now, not the whole card - confirmed (see above) it's the one
+  // actually freezing. Neither this nor the reflow above can be verified
+  // against real iOS hardware (tried against an actual production build
+  // in both Chromium and genuine WebKit - clean both times, since neither
+  // drives a real touch/zoom pipeline), so this stays a safety net rather
+  // than the primary fix. 300ms after closing - this wrapper's own
+  // duration, not the longer 380ms clip-path, since that layer's already
+  // confirmed not to need this - by briefly changing its own transform by
+  // an imperceptible sub-pixel amount to force a recomposite.
   useEffect(() => {
     if (showAllGameweeks) return;
-    const el = cardRef.current;
+    const el = badgesWrapperRef.current;
     if (!el) return;
     const timer = setTimeout(() => {
       void el.offsetHeight;
@@ -398,7 +405,7 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
       requestAnimationFrame(() => {
         el.style.transform = "";
       });
-    }, 450);
+    }, 300);
     return () => clearTimeout(timer);
   }, [showAllGameweeks]);
 
@@ -547,6 +554,7 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
           </div>
 
           <div
+            ref={badgesWrapperRef}
             className={`absolute left-0 right-0 bottom-0 -top-[8px] transition-opacity duration-300 ${
               showAllGameweeks ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
