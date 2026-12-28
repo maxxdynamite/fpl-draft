@@ -357,23 +357,37 @@ export function H2hTile({ matchup }: { matchup: H2hMatchup }) {
     area.scrollLeft = shiftColumns * (columnWidth + COLUMN_GAP);
   }, [showAllGameweeks, latestGw, columnWidth]);
 
-  // iOS Safari confirmed (on-device, by the user) to leave a stale sliver
-  // of this card's pre-close content behind after All Gameweeks closes -
-  // every closed-state style was independently confirmed correct (opacity,
-  // visibility, clip-path all compute as expected), and the same user
-  // confirmed pinch-zooming makes it vanish. Pinch-zoom forces iOS to
-  // recompute and repaint the whole page outside its normal pipeline -
-  // that it clears the sliver points at a stale GPU-composited layer that
-  // never gets reflushed on its own, not a wrong end-value anywhere. This
-  // can't be reproduced in automated testing (tried against a real
-  // production build in both Chromium and genuine WebKit - clean both
-  // times), since neither drives an actual iOS touch/zoom pipeline, so
-  // this nudges the whole card - not a single inner layer, closer to what
-  // a pinch-zoom actually forces - shortly after closing: 450ms covers
-  // every crossfade in this card (380ms clip-path is the longest), nudges
-  // the card's own transform by an imperceptible sub-pixel amount to force
-  // a recomposite, then reverts it next frame (a nudge, not a lasting
-  // change).
+  // On-device (confirmed by the user, both the original bug and a
+  // follow-up): on the affected cards, the close transition doesn't
+  // actually animate at all on iOS - it freezes on the open frame, then
+  // the fix below forces a correct final frame once its timer fires,
+  // which reads as "shows the sliver, then cuts" rather than a fade. A
+  // CSS transition that's meant to play but instead snaps straight to
+  // its end value is the classic symptom of the browser never having
+  // registered a genuine "before" paint to transition from - this forces
+  // that registration synchronously, right as the state flips and before
+  // the browser's next paint, so the real transition has a chance to
+  // actually play on these cards instead of freezing.
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    void el.offsetHeight;
+  }, [showAllGameweeks]);
+
+  // Belt-and-suspenders on top of the reflow above, in case that alone
+  // doesn't fully resolve it on-device: pinch-zoom (which forces iOS to
+  // recompute and repaint the whole page outside its normal pipeline) was
+  // separately confirmed to clear a stuck sliver that otherwise lingers
+  // forever, pointing at a stale GPU-composited layer that doesn't
+  // reflush on its own in addition to the above. Neither this nor the
+  // reflow above can be verified against real iOS hardware (tried against
+  // an actual production build in both Chromium and genuine WebKit -
+  // clean both times, since neither drives a real touch/zoom pipeline),
+  // so this stays as a safety net rather than the primary fix. Nudges the
+  // whole card - not one inner layer, closer to what a pinch-zoom
+  // actually forces - 450ms after closing (covers every crossfade in this
+  // card; 380ms clip-path is the longest), by briefly changing its own
+  // transform by an imperceptible sub-pixel amount to force a recomposite.
   useEffect(() => {
     if (showAllGameweeks) return;
     const el = cardRef.current;
