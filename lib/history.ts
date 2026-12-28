@@ -22,6 +22,15 @@ export type SeasonRecord = {
 // number of ties at any place, not just a hardcoded pair.
 export const SEASON_HISTORY: SeasonRecord[] = [
   {
+    // In progress - draft/blackjack not decided yet, so draft stays empty
+    // (SeasonCard/getTitleLeaderboard both handle that fine, same as any
+    // other season with no entries for a given category) until the
+    // season actually finishes and 1st/2nd/3rd are known.
+    season: "2026/27",
+    draft: [],
+    cup: "Max Lambert",
+  },
+  {
     season: "2025/26",
     draft: [
       { place: 1, manager: "Max Lambert" },
