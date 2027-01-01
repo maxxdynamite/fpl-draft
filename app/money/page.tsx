@@ -2,6 +2,7 @@ import { getManagers } from "@/lib/managers";
 import { getStandings } from "@/lib/standings";
 import { getGwScores } from "@/lib/gwScores";
 import { getBlackjackLeaderboard } from "@/lib/blackjack";
+import { getBlackjackSwapFees, SWAP_FEE } from "@/lib/blackjackPicks";
 import { getPlayersData } from "@/lib/players";
 import { getPlGameweekStatus } from "@/lib/plGameweekStatus";
 import { getLiveGameweek } from "@/lib/liveGwScores";
@@ -30,6 +31,7 @@ export default async function MoneyPage() {
     plStatus,
     liveGameweek,
     matchups,
+    swapFees,
   ] = await Promise.all([
     getManagers(),
     getStandings(),
@@ -39,6 +41,7 @@ export default async function MoneyPage() {
     getPlGameweekStatus(),
     getLiveGameweek(),
     getH2hMatchups(),
+    getBlackjackSwapFees(),
   ]);
 
   // Real Premier League calendar - before a ball's been kicked, standings
@@ -108,14 +111,30 @@ export default async function MoneyPage() {
       blackjackLeader = p;
     }
   }
-  const blackjackRows: PotRow[] = blackjackParticipants.map((p) => ({
-    entryId: p.entryId,
-    managerName: p.managerName,
-    net:
-      blackjackLeader?.entryId === p.entryId
-        ? BLACKJACK_ENTRY * (blackjackParticipants.length - 1)
-        : -BLACKJACK_ENTRY,
-  }));
+  // Every approved swap (app/api/blackjack/picks/decide/route.ts) bills
+  // the swapping manager £5 and tops up the same pot the winner takes -
+  // same "runs to zero" shape as the Cup's own runner-up-refund math:
+  // the winner's own swap fees still come off their personal net (they
+  // don't get a free pass just because they're winning), but the total
+  // collected from everyone feeds back into what they ultimately receive.
+  const swapFeeCountByEntry = new Map<number, number>();
+  for (const fee of swapFees) {
+    swapFeeCountByEntry.set(fee.entryId, (swapFeeCountByEntry.get(fee.entryId) ?? 0) + 1);
+  }
+  const totalSwapFeeAmount = swapFees.length * SWAP_FEE;
+  const blackjackRows: PotRow[] = blackjackParticipants.map((p) => {
+    const ownSwapFeeAmount = (swapFeeCountByEntry.get(p.entryId) ?? 0) * SWAP_FEE;
+    return {
+      entryId: p.entryId,
+      managerName: p.managerName,
+      net:
+        blackjackLeader?.entryId === p.entryId
+          ? BLACKJACK_ENTRY * (blackjackParticipants.length - 1) +
+            totalSwapFeeAmount -
+            ownSwapFeeAmount
+          : -BLACKJACK_ENTRY - ownSwapFeeAmount,
+    };
+  });
 
   // Computed from GW_Scores directly, not Standings' motw_count/sotw_count
   // columns - see computeMotwSotwTallies' own comment for why those are
@@ -245,6 +264,7 @@ export default async function MoneyPage() {
           entryFee={BLACKJACK_ENTRY}
           entrantCount={blackjackParticipants.length}
           rows={displayBlackjackRows}
+          extraPotAmount={totalSwapFeeAmount}
         />
       )}
     </div>

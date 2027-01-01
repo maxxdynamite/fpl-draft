@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Player, Club } from "@/lib/players";
-import type { BlackjackPicks, BlackjackPickRequest } from "@/lib/blackjackPicks";
+import { SWAP_FEE, type BlackjackPicks, type BlackjackPickRequest } from "@/lib/blackjackPicks";
 import { PlayerAvatar } from "./PlayerAvatar";
 
 const REQUIRED_PICKS = 4;
@@ -76,6 +76,14 @@ export function BlackjackPicksForm({
   function isBlockedAsReplacement(player: Player) {
     return isEditingExisting && !originalPickIds.includes(player.id) && player.goals !== 0;
   }
+
+  // How many of the original 4 this selection actually swaps out - the
+  // fee is per player changed, not per submission, so swapping 2 at once
+  // costs double. 0 for a first-ever submission (isEditingExisting false)
+  // or whenever nothing's changed yet.
+  const numChanges = isEditingExisting
+    ? originalPickIds.filter((id) => !selectedPlayerIds.includes(id)).length
+    : 0;
 
   function handleSelectParticipant(entryId: number) {
     setSelectedEntryId(entryId);
@@ -323,6 +331,13 @@ export function BlackjackPicksForm({
             })}
           </div>
 
+          {numChanges > 0 && (
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+              {numChanges} swap{numChanges === 1 ? "" : "s"} · £{numChanges * SWAP_FEE} once
+              approved, straight into the Blackjack pot.
+            </p>
+          )}
+
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -330,7 +345,7 @@ export function BlackjackPicksForm({
               onClick={handleSubmit}
               className="px-5 py-2 rounded-full text-sm font-semibold bg-gradient-to-r from-[#00ff85] to-[#04f5ff] text-[#04211a] shadow-[var(--shadow-soft)] disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
             >
-              {status === "submitting" ? "Saving…" : "Save picks"}
+              {status === "submitting" ? "Requesting…" : "Request picks"}
             </button>
             {message && (
               <p

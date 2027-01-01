@@ -69,3 +69,22 @@ export async function upsertRowByKey(
     });
   }
 }
+
+// Plain append-only log, unlike upsertRowByKey above - for data that's a
+// running history, not a one-row-per-key snapshot (e.g. BlackjackSwapFees:
+// every approved swap gets its own permanent row, never overwritten, since
+// the Money page needs the full season's count, not just the latest one).
+export async function appendRow(
+  sheetName: string,
+  columnRange: string,
+  rowValues: (string | number)[],
+): Promise<void> {
+  const sheets = getSheetsClient();
+  const spreadsheetId = getSpreadsheetId();
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: `${sheetName}!${columnRange}`,
+    valueInputOption: "RAW",
+    requestBody: { values: [rowValues] },
+  });
+}

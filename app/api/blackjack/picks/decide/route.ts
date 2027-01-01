@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { upsertRowByKey } from "@/lib/googleSheetsClient";
+import { upsertRowByKey, appendRow } from "@/lib/googleSheetsClient";
 import { getPlayersData } from "@/lib/players";
 import { getBlackjackPicks, getBlackjackPickRequests } from "@/lib/blackjackPicks";
 
 const REQUESTS_SHEET = "BlackjackPickRequests";
 const PICKS_SHEET = "BlackjackPicks";
+const SWAP_FEES_SHEET = "BlackjackSwapFees";
 const REQUIRED_PICKS = 4;
 
 export async function POST(request: Request) {
@@ -48,9 +49,17 @@ export async function POST(request: Request) {
     const playersById = new Map(players.map((p) => [p.id, p]));
     const existing = livePicks.find((p) => p.entryId === entryId);
 
-    if (existing && existing.playerIds.length === REQUIRED_PICKS) {
-      const removed = existing.playerIds.filter((id) => !pending.playerIds.includes(id));
-      const added = pending.playerIds.filter((id) => !existing.playerIds.includes(id));
+    // removed[i] <-> added[i] isn't a meaningful pairing (which outgoing
+    // player "became" which incoming one is arbitrary), but both arrays
+    // are always the same length by construction (4 picks in, 4 picks
+    // out), so zipping them is enough to log one fee row per player
+    // actually swapped - that's what "per change" is billed on, not per
+    // approval event.
+    const removed = existing?.playerIds.filter((id) => !pending.playerIds.includes(id)) ?? [];
+    const added = pending.playerIds.filter((id) => !(existing?.playerIds.includes(id) ?? false));
+    const isSwap = existing?.playerIds.length === REQUIRED_PICKS;
+
+    if (isSwap) {
       for (const id of [...removed, ...added]) {
         const player = playersById.get(id);
         if (!player || player.goals !== 0) {
@@ -76,6 +85,18 @@ export async function POST(request: Request) {
       "approved",
       new Date().toISOString(),
     ]);
+
+    // One £5 fee per player actually swapped (lib/blackjackPicks.ts's
+    // SWAP_FEE), logged only now that the swap's genuinely approved and
+    // live - a denied request never reaches here, so never gets billed.
+    // A first-ever submission (isSwap false) logs nothing; there's
+    // nothing being replaced.
+    if (isSwap) {
+      const decidedAt = new Date().toISOString();
+      for (let i = 0; i < removed.length; i++) {
+        await appendRow(SWAP_FEES_SHEET, "A:D", [entryId, removed[i], added[i], decidedAt]);
+      }
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

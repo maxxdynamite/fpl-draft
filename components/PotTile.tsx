@@ -10,13 +10,19 @@ export function PotTile({
   entryFee,
   entrantCount,
   rows,
+  extraPotAmount = 0,
 }: {
   title: string;
   entryFee: number;
   entrantCount: number;
   rows: PotRow[];
+  // On top of entryFee * entrantCount - the Blackjack pot's only
+  // non-entry-fee source of money, approved swap fees (lib/
+  // blackjackPicks.ts's SWAP_FEE), which also get added straight into the
+  // pot the winner takes. Every other pot leaves this at its default 0.
+  extraPotAmount?: number;
 }) {
-  const potSize = entryFee * entrantCount;
+  const potSize = entryFee * entrantCount + extraPotAmount;
   const sorted = [...rows].sort((a, b) => b.net - a.net);
 
   return (

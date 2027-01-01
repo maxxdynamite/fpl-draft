@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { BlackjackPickRequest } from "@/lib/blackjackPicks";
+import { SWAP_FEE, type BlackjackPickRequest } from "@/lib/blackjackPicks";
 
 type PlayerLookup = { name: string };
 
@@ -93,6 +93,12 @@ export function BlackjackRequestReview({
                   </span>
                 ))}
               </div>
+              {removed.length > 0 && (
+                <p className="mt-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  {removed.length} swap{removed.length === 1 ? "" : "s"} · £
+                  {removed.length * SWAP_FEE} into the Blackjack pot on approval
+                </p>
+              )}
               {errorByEntry[req.entryId] && (
                 <p className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
                   {errorByEntry[req.entryId]}

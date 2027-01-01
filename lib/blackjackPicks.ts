@@ -82,3 +82,38 @@ export async function getBlackjackPickRequests(): Promise<BlackjackPickRequest[]
       decidedAt: row.decided_at || null,
     }));
 }
+
+export const SWAP_FEE = 5;
+
+export type BlackjackSwapFee = {
+  entryId: number;
+  playerOutId: number;
+  playerInId: number;
+  approvedAt: string;
+};
+
+// BlackjackSwapFees - a permanent, append-only log (see
+// scripts/create-blackjack-swap-fees-sheet.mjs), not an upsert-by-key
+// snapshot like the two sheets above. One row per player actually
+// swapped, written the moment a swap request is approved (app/api/
+// blackjack/picks/decide/route.ts) - unlike BlackjackPickRequests, this
+// can't just keep the latest row per manager, since the Money page needs
+// the running season total, not just whatever the most recent swap was.
+export async function getBlackjackSwapFees(): Promise<BlackjackSwapFee[]> {
+  const csv = await fetchSheetCsv("BlackjackSwapFees", 0);
+
+  const { data } = Papa.parse<Record<string, string>>(csv, {
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: (header) => header.trim(),
+  });
+
+  return data
+    .filter((row) => row.entry_id)
+    .map((row) => ({
+      entryId: Number(row.entry_id),
+      playerOutId: Number(row.player_out_id),
+      playerInId: Number(row.player_in_id),
+      approvedAt: row.approved_at,
+    }));
+}
