@@ -27,3 +27,45 @@ export function getSpreadsheetId(): string {
   if (!id) throw new Error("SHEETS_SPREADSHEET_ID is not set");
   return id;
 }
+
+// Shared upsert-by-key pattern, extracted from what used to be inline in
+// app/api/blackjack/picks/route.ts: one row per key, matched against
+// column A - append if the key's never been seen, otherwise overwrite
+// that exact row range in place. Used for both BlackjackPicks (the live,
+// approved picks) and BlackjackPickRequests (the pending-approval queue
+// in front of it) - same shape, same upsert semantics, just a different
+// sheet/range/key.
+export async function upsertRowByKey(
+  sheetName: string,
+  columnRange: string, // e.g. "A:F" - must start at column A, since the key is always read from row[0]
+  keyValue: number,
+  rowValues: (string | number)[],
+): Promise<void> {
+  const sheets = getSheetsClient();
+  const spreadsheetId = getSpreadsheetId();
+
+  const existing = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${sheetName}!${columnRange}`,
+  });
+  const rows = existing.data.values ?? [];
+  const rowIndex = rows.findIndex((row, i) => i > 0 && Number(row[0]) === keyValue);
+
+  const lastColumn = columnRange.split(":")[1];
+
+  if (rowIndex === -1) {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId,
+      range: `${sheetName}!${columnRange}`,
+      valueInputOption: "RAW",
+      requestBody: { values: [rowValues] },
+    });
+  } else {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${sheetName}!A${rowIndex + 1}:${lastColumn}${rowIndex + 1}`,
+      valueInputOption: "RAW",
+      requestBody: { values: [rowValues] },
+    });
+  }
+}

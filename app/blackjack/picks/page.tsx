@@ -1,12 +1,17 @@
 import { getManagers } from "@/lib/managers";
 import { getPlayersData } from "@/lib/players";
-import { getBlackjackPicks } from "@/lib/blackjackPicks";
+import { getBlackjackPicks, getBlackjackPickRequests } from "@/lib/blackjackPicks";
 import { isPickingWindowOpen } from "@/lib/pickingWindow";
 import { BlackjackPicksForm } from "@/components/BlackjackPicksForm";
 
 export default async function BlackjackPicksPage() {
-  const [managers, { players, clubs, seasonStartTime }, picks] =
-    await Promise.all([getManagers(), getPlayersData(), getBlackjackPicks()]);
+  const [managers, { players, clubs, seasonStartTime }, picks, requests] =
+    await Promise.all([
+      getManagers(),
+      getPlayersData(),
+      getBlackjackPicks(),
+      getBlackjackPickRequests(),
+    ]);
 
   const open = isPickingWindowOpen(seasonStartTime);
 
@@ -31,6 +36,7 @@ export default async function BlackjackPicksPage() {
       players={players}
       clubs={clubs}
       existingPicks={picks}
+      pendingRequests={requests}
     />
   );
 }

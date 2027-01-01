@@ -37,3 +37,48 @@ export async function getBlackjackPicks(): Promise<BlackjackPicks[]> {
       updatedAt: row.updated_at,
     }));
 }
+
+export type BlackjackPickRequestStatus = "pending" | "approved" | "denied";
+
+export type BlackjackPickRequest = {
+  entryId: number;
+  playerIds: number[];
+  requestedAt: string;
+  status: BlackjackPickRequestStatus;
+  decidedAt: string | null;
+};
+
+// BlackjackPickRequests - the pending-approval queue in front of
+// BlackjackPicks (see scripts/create-blackjack-requests-sheet.mjs for the
+// one-time tab setup). Every submission lands here first, not directly
+// in BlackjackPicks - only a manual approve (app/api/blackjack/picks/
+// decide/route.ts) copies a request's playerIds into the live sheet.
+// Same always-fresh reasoning as getBlackjackPicks(): a just-submitted
+// request needs to show up on /recap immediately, not after a cache
+// window.
+export async function getBlackjackPickRequests(): Promise<BlackjackPickRequest[]> {
+  const csv = await fetchSheetCsv("BlackjackPickRequests", 0);
+
+  const { data } = Papa.parse<Record<string, string>>(csv, {
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: (header) => header.trim(),
+  });
+
+  return data
+    .filter((row) => row.entry_id)
+    .map((row) => ({
+      entryId: Number(row.entry_id),
+      playerIds: [
+        row.player_id_1,
+        row.player_id_2,
+        row.player_id_3,
+        row.player_id_4,
+      ]
+        .filter(Boolean)
+        .map(Number),
+      requestedAt: row.requested_at,
+      status: (row.status || "pending") as BlackjackPickRequestStatus,
+      decidedAt: row.decided_at || null,
+    }));
+}

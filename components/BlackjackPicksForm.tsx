@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Player, Club } from "@/lib/players";
-import type { BlackjackPicks } from "@/lib/blackjackPicks";
+import type { BlackjackPicks, BlackjackPickRequest } from "@/lib/blackjackPicks";
 import { PlayerAvatar } from "./PlayerAvatar";
 
 const REQUIRED_PICKS = 4;
@@ -31,11 +31,13 @@ export function BlackjackPicksForm({
   players,
   clubs,
   existingPicks,
+  pendingRequests,
 }: {
   managers: ManagerOption[];
   players: Player[];
   clubs: Club[];
   existingPicks: BlackjackPicks[];
+  pendingRequests: BlackjackPickRequest[];
 }) {
   const router = useRouter();
   const [selectedEntryId, setSelectedEntryId] = useState<number | "">("");
@@ -49,6 +51,31 @@ export function BlackjackPicksForm({
     () => new Map(existingPicks.map((p) => [p.entryId, p])),
     [existingPicks],
   );
+  const requestsByEntry = useMemo(
+    () => new Map(pendingRequests.map((r) => [r.entryId, r])),
+    [pendingRequests],
+  );
+
+  // The manager's live, approved picks - the baseline a swap is judged
+  // against, not whatever's mid-edit in this form. Only a genuine edit
+  // (4 already-live picks) counts as a swap; a first-ever submission has
+  // nothing to replace, so the 0-goal restriction below doesn't apply.
+  const existingForSelected = selectedEntryId === "" ? undefined : picksByEntry.get(selectedEntryId);
+  const isEditingExisting = existingForSelected?.playerIds.length === REQUIRED_PICKS;
+  const originalPickIds = existingForSelected?.playerIds ?? [];
+  const requestForSelected = selectedEntryId === "" ? undefined : requestsByEntry.get(selectedEntryId);
+
+  // A player already on the live team can only be swapped OUT if they've
+  // scored 0 this season; a player not on the live team can only be
+  // swapped IN under the same rule - matches the server-side check in
+  // app/api/blackjack/picks/route.ts exactly, just surfaced here so the
+  // grid doesn't let you select something that'd be rejected anyway.
+  function isLockedIn(player: Player) {
+    return isEditingExisting && originalPickIds.includes(player.id) && player.goals !== 0;
+  }
+  function isBlockedAsReplacement(player: Player) {
+    return isEditingExisting && !originalPickIds.includes(player.id) && player.goals !== 0;
+  }
 
   function handleSelectParticipant(entryId: number) {
     setSelectedEntryId(entryId);
@@ -60,13 +87,15 @@ export function BlackjackPicksForm({
     );
   }
 
-  function togglePlayer(playerId: number) {
+  function togglePlayer(player: Player) {
     setSelectedPlayerIds((current) => {
-      if (current.includes(playerId)) {
-        return current.filter((id) => id !== playerId);
+      if (current.includes(player.id)) {
+        if (isLockedIn(player)) return current;
+        return current.filter((id) => id !== player.id);
       }
       if (current.length >= REQUIRED_PICKS) return current;
-      return [...current, playerId];
+      if (isBlockedAsReplacement(player)) return current;
+      return [...current, player.id];
     });
   }
 
@@ -87,7 +116,7 @@ export function BlackjackPicksForm({
         return;
       }
       setStatus("success");
-      setMessage("Picks saved! Heading back to Blackjack…");
+      setMessage("Request submitted - awaiting approval. Heading back to Blackjack…");
       setTimeout(() => router.push("/blackjack"), 900);
     } catch {
       setStatus("error");
@@ -148,6 +177,23 @@ export function BlackjackPicksForm({
 
       {selectedEntryId !== "" && (
         <>
+          {requestForSelected && (
+            <div
+              className={`rounded-2xl p-3.5 text-xs font-semibold ring-1 ${
+                requestForSelected.status === "pending"
+                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 ring-amber-500/20"
+                  : "bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-rose-500/20"
+              }`}
+            >
+              {requestForSelected.status === "pending"
+                ? "Awaiting approval: "
+                : "Your last request was denied: "}
+              {requestForSelected.playerIds
+                .map((id) => playersById.get(id)?.name ?? "Unknown")
+                .join(", ")}
+              {requestForSelected.status === "pending" && " - submitting again will replace it."}
+            </div>
+          )}
           <div className="rounded-2xl bg-white dark:bg-zinc-900 shadow-[var(--shadow-soft)] ring-1 ring-black/[0.03] dark:ring-white/[0.06] p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
@@ -166,22 +212,35 @@ export function BlackjackPicksForm({
               {selectedPlayerIds.map((id) => {
                 const player = playersById.get(id);
                 if (!player) return null;
+                const lockedIn = isLockedIn(player);
                 return (
                   <button
                     key={id}
                     type="button"
-                    onClick={() => togglePlayer(id)}
-                    className="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-[#00ff85] to-[#04f5ff] text-[#04211a]"
+                    disabled={lockedIn}
+                    title={lockedIn ? `Already scored ${player.goals} - can't swap out` : undefined}
+                    onClick={() => togglePlayer(player)}
+                    className={`flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs font-semibold ${
+                      lockedIn
+                        ? "bg-black/[0.06] dark:bg-white/[0.08] text-zinc-500 dark:text-zinc-400 cursor-not-allowed"
+                        : "bg-gradient-to-r from-[#00ff85] to-[#04f5ff] text-[#04211a]"
+                    }`}
                   >
                     <PlayerAvatar
                       photoUrl={player.photoUrl}
                       containerClassName="h-5 w-5 rounded-full overflow-hidden shrink-0"
                       imageSize={20}
                       imageClassName="h-5 w-5 object-cover object-top"
-                      fallbackClassName="h-3.5 w-3.5 text-[#04211a]/50"
+                      fallbackClassName={lockedIn ? "h-3.5 w-3.5 text-zinc-400" : "h-3.5 w-3.5 text-[#04211a]/50"}
                     />
                     {player.name}
-                    <span aria-hidden="true">×</span>
+                    {lockedIn ? (
+                      <span aria-hidden="true" title="Can't swap out">
+                        🔒
+                      </span>
+                    ) : (
+                      <span aria-hidden="true">×</span>
+                    )}
                   </button>
                 );
               })}
@@ -209,16 +268,26 @@ export function BlackjackPicksForm({
             {clubPlayers.map((player) => {
               const isSelected = selectedPlayerIds.includes(player.id);
               const isFull = selectedPlayerIds.length >= REQUIRED_PICKS && !isSelected;
+              const lockedIn = isSelected && isLockedIn(player);
+              const blockedAsReplacement = !isSelected && isBlockedAsReplacement(player);
+              const disabled = isFull || lockedIn || blockedAsReplacement;
               return (
                 <button
                   key={player.id}
                   type="button"
-                  disabled={isFull}
-                  onClick={() => togglePlayer(player.id)}
+                  disabled={disabled}
+                  title={
+                    lockedIn
+                      ? `Already scored ${player.goals} - can't swap out`
+                      : blockedAsReplacement
+                        ? `Has scored ${player.goals} - only 0-goal players can be picked as a swap`
+                        : undefined
+                  }
+                  onClick={() => togglePlayer(player)}
                   className={`flex items-center gap-2 p-2 rounded-xl text-left transition-all ring-1 ${
                     isSelected
                       ? "bg-gradient-to-br from-[#00ff85]/15 to-[#04f5ff]/15 ring-[#00b368] dark:ring-[#00ff85]"
-                      : isFull
+                      : disabled
                         ? "bg-black/[0.02] dark:bg-white/[0.03] ring-black/[0.03] dark:ring-white/[0.06] opacity-40 cursor-not-allowed"
                         : "bg-white dark:bg-zinc-900 ring-black/[0.03] dark:ring-white/[0.06] hover:ring-black/[0.1] dark:hover:ring-white/[0.2] shadow-[var(--shadow-soft)]"
                   }`}
@@ -239,6 +308,12 @@ export function BlackjackPicksForm({
                         <span className="text-rose-500 dark:text-rose-400">
                           {" "}
                           · {STATUS_LABELS[player.status]}
+                        </span>
+                      )}
+                      {(lockedIn || blockedAsReplacement) && (
+                        <span className="text-rose-500 dark:text-rose-400">
+                          {" "}
+                          · {lockedIn ? "Can't swap out" : "Has scored"}
                         </span>
                       )}
                     </span>

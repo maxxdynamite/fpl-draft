@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { getSheetsClient, getSpreadsheetId } from "@/lib/googleSheetsClient";
+import { upsertRowByKey } from "@/lib/googleSheetsClient";
 import { getManagers } from "@/lib/managers";
 import { getPlayersData } from "@/lib/players";
+import { getBlackjackPicks } from "@/lib/blackjackPicks";
 import { isPickingWindowOpen } from "@/lib/pickingWindow";
 
-const SHEET_NAME = "BlackjackPicks";
+const SHEET_NAME = "BlackjackPickRequests";
 const REQUIRED_PICKS = 4;
 
 export async function POST(request: Request) {
@@ -27,9 +28,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const [managers, { players, seasonStartTime }] = await Promise.all([
+    const [managers, { players, seasonStartTime }, livePicks] = await Promise.all([
       getManagers(),
       getPlayersData(),
+      getBlackjackPicks(),
     ]);
 
     if (!managers.some((m) => m.entryId === entryId)) {
@@ -38,8 +40,8 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const validPlayerIds = new Set(players.map((p) => p.id));
-    if (!playerIds.every((id) => validPlayerIds.has(id))) {
+    const playersById = new Map(players.map((p) => [p.id, p]));
+    if (!playerIds.every((id) => playersById.has(id))) {
       return NextResponse.json(
         { error: "One or more players weren't recognised." },
         { status: 400 },
@@ -56,40 +58,39 @@ export async function POST(request: Request) {
       );
     }
 
-    const sheets = getSheetsClient();
-    const spreadsheetId = getSpreadsheetId();
-
-    const existing = await sheets.spreadsheets.values.get({
-      spreadsheetId,
-      range: `${SHEET_NAME}!A:F`,
-    });
-    const rows = existing.data.values ?? [];
-    const rowIndex = rows.findIndex(
-      (row, i) => i > 0 && Number(row[0]) === entryId,
-    );
-
-    const updatedAt = new Date().toISOString();
-    const rowValues = [entryId, ...playerIds, updatedAt];
-
-    if (rowIndex === -1) {
-      await sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: `${SHEET_NAME}!A:F`,
-        valueInputOption: "RAW",
-        requestBody: { values: [rowValues] },
-      });
-    } else {
-      await sheets.spreadsheets.values.update({
-        spreadsheetId,
-        range: `${SHEET_NAME}!A${rowIndex + 1}:F${rowIndex + 1}`,
-        valueInputOption: "RAW",
-        requestBody: { values: [rowValues] },
-      });
+    // Only a genuine swap (the manager already has 4 live, approved
+    // picks) is subject to the 0-goal rule - a first-ever submission
+    // isn't replacing anything. Re-run on approval too (app/api/
+    // blackjack/picks/decide/route.ts) since goals can change in the gap
+    // between requesting and approving.
+    const existing = livePicks.find((p) => p.entryId === entryId);
+    if (existing && existing.playerIds.length === REQUIRED_PICKS) {
+      const removed = existing.playerIds.filter((id) => !playerIds.includes(id));
+      const added = playerIds.filter((id) => !existing.playerIds.includes(id));
+      for (const id of [...removed, ...added]) {
+        const player = playersById.get(id)!;
+        if (player.goals !== 0) {
+          return NextResponse.json(
+            {
+              error: `Can't swap ${removed.includes(id) ? "out" : "in"} ${player.name} (${player.goals} goal${player.goals === 1 ? "" : "s"} this season) - only 0-goal players can be swapped.`,
+            },
+            { status: 400 },
+          );
+        }
+      }
     }
+
+    await upsertRowByKey(SHEET_NAME, "A:H", entryId, [
+      entryId,
+      ...playerIds,
+      new Date().toISOString(),
+      "pending",
+      "",
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (err) {
-    console.error("Failed to save Blackjack picks:", err);
+    console.error("Failed to save Blackjack pick request:", err);
     return NextResponse.json(
       { error: "Something went wrong saving your picks. Try again." },
       { status: 500 },

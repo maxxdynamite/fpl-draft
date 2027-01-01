@@ -1,13 +1,35 @@
 import { getRecapData, buildTemplateCaption, RECAP_LINK_LINE } from "@/lib/recap";
 import { getRecapSummary } from "@/lib/recapSummary";
+import { getManagers } from "@/lib/managers";
+import { getPlayersData } from "@/lib/players";
+import { getBlackjackPicks, getBlackjackPickRequests } from "@/lib/blackjackPicks";
 import { CopyButton } from "@/components/CopyButton";
 import { ShareButton } from "@/components/ShareButton";
+import { BlackjackRequestReview } from "@/components/BlackjackRequestReview";
 
 export default async function RecapPage() {
-  const data = await getRecapData();
+  const [data, managers, { players }, livePicks, pickRequests] = await Promise.all([
+    getRecapData(),
+    getManagers(),
+    getPlayersData(),
+    getBlackjackPicks(),
+    getBlackjackPickRequests(),
+  ]);
+  const pendingRequests = pickRequests.filter((r) => r.status === "pending");
+  // Plain objects, not Maps - these cross the server/client boundary as
+  // props into BlackjackRequestReview, and Maps don't serialize there.
+  const managerNamesByEntry = Object.fromEntries(
+    managers.map((m) => [m.entryId, m.managerName]),
+  );
+  const livePickIdsByEntry = Object.fromEntries(
+    livePicks.map((p) => [p.entryId, p.playerIds]),
+  );
+  const playersById = Object.fromEntries(players.map((p) => [p.id, { name: p.name }]));
 
   // getRecapData() returns null before the very first gameweek has
-  // synced - nothing to recap yet, not an error.
+  // synced - nothing to recap yet, not an error. Pending Blackjack
+  // requests can still exist before then though (picks open pre-season),
+  // so the review panel still renders here.
   if (!data) {
     return (
       <main className="flex-1 w-full max-w-md mx-auto px-4 sm:px-6 pt-6 pb-10">
@@ -15,6 +37,12 @@ export default async function RecapPage() {
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
           No gameweek has finished and synced yet - check back once one has.
         </p>
+        <BlackjackRequestReview
+          requests={pendingRequests}
+          managerNamesByEntry={managerNamesByEntry}
+          livePickIdsByEntry={livePickIdsByEntry}
+          playersById={playersById}
+        />
       </main>
     );
   }
@@ -65,6 +93,13 @@ export default async function RecapPage() {
           {caption}
         </p>
       </div>
+
+      <BlackjackRequestReview
+        requests={pendingRequests}
+        managerNamesByEntry={managerNamesByEntry}
+        livePickIdsByEntry={livePickIdsByEntry}
+        playersById={playersById}
+      />
     </main>
   );
 }
