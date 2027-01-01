@@ -43,6 +43,13 @@ export function BlackjackPicksForm({
   const [selectedEntryId, setSelectedEntryId] = useState<number | "">("");
   const [selectedClubId, setSelectedClubId] = useState<number>(clubs[0]?.id ?? 0);
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
+  // Undo stack for this manager's current edit session - every *actual*
+  // change to selectedPlayerIds pushes its prior value here first, so
+  // Undo can step back through them one at a time, not just jump to the
+  // original 4. Cleared whenever the session itself resets (switching
+  // manager, or a successful submit) - it's not meant to survive past
+  // either of those.
+  const [history, setHistory] = useState<number[][]>([]);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -89,21 +96,37 @@ export function BlackjackPicksForm({
     setSelectedEntryId(entryId);
     setStatus("idle");
     setMessage(null);
+    setHistory([]);
     const existing = picksByEntry.get(entryId);
     setSelectedPlayerIds(
       existing && existing.playerIds.length === REQUIRED_PICKS ? existing.playerIds : [],
     );
   }
 
+  // Reads selectedPlayerIds directly (not the functional-updater form
+  // togglePlayer used before) so a real change can be detected and
+  // pushed onto the undo stack - a blocked/no-op toggle (locked-in,
+  // already-full, blocked-as-replacement) shouldn't leave a dead entry
+  // on the stack that undoes to an identical state.
   function togglePlayer(player: Player) {
-    setSelectedPlayerIds((current) => {
-      if (current.includes(player.id)) {
-        if (isLockedIn(player)) return current;
-        return current.filter((id) => id !== player.id);
-      }
-      if (current.length >= REQUIRED_PICKS) return current;
-      if (isBlockedAsReplacement(player)) return current;
-      return [...current, player.id];
+    let next = selectedPlayerIds;
+    if (selectedPlayerIds.includes(player.id)) {
+      if (isLockedIn(player)) return;
+      next = selectedPlayerIds.filter((id) => id !== player.id);
+    } else {
+      if (selectedPlayerIds.length >= REQUIRED_PICKS) return;
+      if (isBlockedAsReplacement(player)) return;
+      next = [...selectedPlayerIds, player.id];
+    }
+    setHistory((h) => [...h, selectedPlayerIds]);
+    setSelectedPlayerIds(next);
+  }
+
+  function undo() {
+    setHistory((h) => {
+      if (h.length === 0) return h;
+      setSelectedPlayerIds(h[h.length - 1]);
+      return h.slice(0, -1);
     });
   }
 
@@ -124,6 +147,7 @@ export function BlackjackPicksForm({
         return;
       }
       setStatus("success");
+      setHistory([]);
       setMessage("Request submitted - awaiting approval. Heading back to Blackjack…");
       setTimeout(() => router.push("/blackjack"), 900);
     } catch {
@@ -207,9 +231,32 @@ export function BlackjackPicksForm({
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
                 Your picks
               </p>
-              <p className="text-xs font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
-                {selectedPlayerIds.length} / {REQUIRED_PICKS} selected
-              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={history.length === 0}
+                  onClick={undo}
+                  className="flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 disabled:opacity-30 disabled:cursor-not-allowed hover:text-zinc-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
+                >
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+                  </svg>
+                  Undo
+                </button>
+                <p className="text-xs font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {selectedPlayerIds.length} / {REQUIRED_PICKS} selected
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2 mt-2 min-h-[2rem]">
               {selectedPlayerIds.length === 0 && (
