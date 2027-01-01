@@ -25,47 +25,60 @@ export type LiveGameweek = {
 // league_entries before it means anything to the rest of this app. Unlike
 // GW_Scores (synced at most once a day), this hits the live API directly so
 // a round in progress doesn't have to wait for the next sync.
+// Whole body wrapped, not just the first fetch - every fetch in here
+// (this one, and getLeagueDetails inside) hits the same family of FPL
+// Draft API endpoints, equally prone to a transient hiccup. null is
+// already this function's own well-established "nothing live to report"
+// signal (pre-season/between gameweeks, handled below) - every caller
+// already treats it as a safe, normal state, so a fetch failure
+// degrading to the same null is free, not a new failure mode to design
+// for.
 export async function getLiveGameweek(): Promise<LiveGameweek | null> {
-  const res = await fetch("https://draft.premierleague.com/api/game", {
-    next: { revalidate: 60 },
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch game state: ${res.status}`);
-  }
-  const game = await res.json();
-  const eventNumber: number | null = game.current_event ?? null;
-  if (!eventNumber) return null; // pre-season / between gameweeks - not an error
-
-  const [details, fixturesRes] = await Promise.all([
-    getLeagueDetails(60),
-    fetch(`https://fantasy.premierleague.com/api/fixtures/?event=${eventNumber}`, {
+  try {
+    const res = await fetch("https://draft.premierleague.com/api/game", {
       next: { revalidate: 60 },
-    }),
-  ]);
-  const entryIdByLeagueEntry = new Map(
-    details.leagueEntries.map((le) => [le.id, le.entryId]),
-  );
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch game state: ${res.status}`);
+    }
+    const game = await res.json();
+    const eventNumber: number | null = game.current_event ?? null;
+    if (!eventNumber) return null; // pre-season / between gameweeks - not an error
 
-  const entries: LiveGwEntry[] = details.standings
-    .map((s) => {
-      const entryId = entryIdByLeagueEntry.get(s.leagueEntry);
-      if (entryId === undefined) return null;
-      return { entryId, eventTotal: s.eventTotal };
-    })
-    .filter((e): e is LiveGwEntry => e !== null);
+    const [details, fixturesRes] = await Promise.all([
+      getLeagueDetails(60),
+      fetch(`https://fantasy.premierleague.com/api/fixtures/?event=${eventNumber}`, {
+        next: { revalidate: 60 },
+      }),
+    ]);
+    const entryIdByLeagueEntry = new Map(
+      details.leagueEntries.map((le) => [le.id, le.entryId]),
+    );
 
-  const fixtures: Array<{ finished_provisional: boolean }> = fixturesRes.ok
-    ? await fixturesRes.json()
-    : [];
-  const allMatchesPlayed =
-    fixtures.length > 0 && fixtures.every((f) => f.finished_provisional);
+    const entries: LiveGwEntry[] = details.standings
+      .map((s) => {
+        const entryId = entryIdByLeagueEntry.get(s.leagueEntry);
+        if (entryId === undefined) return null;
+        return { entryId, eventTotal: s.eventTotal };
+      })
+      .filter((e): e is LiveGwEntry => e !== null);
 
-  return {
-    eventNumber,
-    finished: Boolean(game.current_event_finished),
-    allMatchesPlayed,
-    entries,
-  };
+    const fixtures: Array<{ finished_provisional: boolean }> = fixturesRes.ok
+      ? await fixturesRes.json()
+      : [];
+    const allMatchesPlayed =
+      fixtures.length > 0 && fixtures.every((f) => f.finished_provisional);
+
+    return {
+      eventNumber,
+      finished: Boolean(game.current_event_finished),
+      allMatchesPlayed,
+      entries,
+    };
+  } catch (err) {
+    console.error("Failed to fetch live gameweek, degrading to null:", err);
+    return null;
+  }
 }
 
 // Single source of truth for the Live/Provisional/Complete status pill

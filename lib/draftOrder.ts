@@ -18,24 +18,34 @@ export type DraftOrderEntry = {
 // you where someone picked overall. Empty until the league's draft actually
 // takes place.
 export async function getDraftOrder(): Promise<Map<number, DraftOrderEntry>> {
-  const res = await fetch(
-    `https://draft.premierleague.com/api/draft/${LEAGUE_ID}/choices`,
-    { next: { revalidate: 300 } },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to fetch draft choices: ${res.status}`);
+  // Every caller already treats a missing entry as "TBD" (lib/h2h.ts's
+  // draft?.position ?? null / firstPick null-coalescing) - an upstream
+  // hiccup degrading to an empty map is exactly that same, already-
+  // handled state, not a new failure mode. This is purely a nice-to-have
+  // tooltip detail, not worth taking the whole page down over.
+  try {
+    const res = await fetch(
+      `https://draft.premierleague.com/api/draft/${LEAGUE_ID}/choices`,
+      { next: { revalidate: 300 } },
+    );
+    if (!res.ok) {
+      throw new Error(`Failed to fetch draft choices: ${res.status}`);
+    }
+    const data = await res.json();
+    const choices = (data.choices ?? []) as DraftChoice[];
+
+    const firstRound = choices
+      .filter((choice) => choice.round === 1)
+      .sort((a, b) => a.index - b.index);
+
+    return new Map(
+      firstRound.map((choice, i) => [
+        choice.entry,
+        { position: i + 1, firstPickElementId: choice.element },
+      ]),
+    );
+  } catch (err) {
+    console.error("Failed to fetch draft order, degrading to empty:", err);
+    return new Map();
   }
-  const data = await res.json();
-  const choices = (data.choices ?? []) as DraftChoice[];
-
-  const firstRound = choices
-    .filter((choice) => choice.round === 1)
-    .sort((a, b) => a.index - b.index);
-
-  return new Map(
-    firstRound.map((choice, i) => [
-      choice.entry,
-      { position: i + 1, firstPickElementId: choice.element },
-    ]),
-  );
 }

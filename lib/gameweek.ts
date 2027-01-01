@@ -15,17 +15,27 @@ export async function getCurrentGameweek(): Promise<GameweekInfo | null> {
   if (gwScores.length === 0) return null;
   const number = Math.max(...gwScores.map((row) => row.gameweek));
 
-  const res = await fetch(
-    "https://draft.premierleague.com/api/bootstrap-static",
-    { next: { revalidate: 300 } },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to fetch bootstrap-static: ${res.status}`);
+  // number's already settled above (from the sheet, not this fetch) - a
+  // failure here should only cost the finished flag, not the gameweek
+  // number itself. Degrades to false (not yet confirmed finished), the
+  // same conservative "when in doubt, don't claim it's done" direction
+  // every other degraded fallback in this pass takes.
+  let finished = false;
+  try {
+    const res = await fetch(
+      "https://draft.premierleague.com/api/bootstrap-static",
+      { next: { revalidate: 300 } },
+    );
+    if (!res.ok) {
+      throw new Error(`Failed to fetch bootstrap-static: ${res.status}`);
+    }
+    const data = await res.json();
+    const events: Array<{ id: number; finished: boolean }> =
+      data.events?.data ?? [];
+    finished = events.find((e) => e.id === number)?.finished ?? false;
+  } catch (err) {
+    console.error("Failed to fetch gameweek finished status, degrading to false:", err);
   }
-  const data = await res.json();
-  const events: Array<{ id: number; finished: boolean }> =
-    data.events?.data ?? [];
-  const finished = events.find((e) => e.id === number)?.finished ?? false;
 
   return { number, finished };
 }
