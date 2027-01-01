@@ -122,17 +122,24 @@ export default async function MoneyPage() {
     swapFeeCountByEntry.set(fee.entryId, (swapFeeCountByEntry.get(fee.entryId) ?? 0) + 1);
   }
   const totalSwapFeeAmount = swapFees.length * SWAP_FEE;
+  // Unlike Draft Overall (fully gated on seasonComplete below), this
+  // pot's entry fee and any swap fees already paid are real, certain
+  // costs the moment they happen - not a projection of who's "leading" an
+  // outcome that's still genuinely undecided. So everyone shows that
+  // live, certain cost (-entry, minus their own swap fees) regardless of
+  // season state; only the *winner's* payout - the one genuinely
+  // undecided part - waits for seasonComplete.
   const blackjackRows: PotRow[] = blackjackParticipants.map((p) => {
     const ownSwapFeeAmount = (swapFeeCountByEntry.get(p.entryId) ?? 0) * SWAP_FEE;
+    const isWinner = seasonComplete && blackjackLeader?.entryId === p.entryId;
     return {
       entryId: p.entryId,
       managerName: p.managerName,
-      net:
-        blackjackLeader?.entryId === p.entryId
-          ? BLACKJACK_ENTRY * (blackjackParticipants.length - 1) +
-            totalSwapFeeAmount -
-            ownSwapFeeAmount
-          : -BLACKJACK_ENTRY - ownSwapFeeAmount,
+      net: isWinner
+        ? BLACKJACK_ENTRY * (blackjackParticipants.length - 1) +
+          totalSwapFeeAmount -
+          ownSwapFeeAmount
+        : -BLACKJACK_ENTRY - ownSwapFeeAmount,
     };
   });
 
@@ -189,17 +196,17 @@ export default async function MoneyPage() {
     };
   });
 
-  // Draft Overall and Blackjack only pay out once the season's actually
-  // over (seasonComplete); the Cup pays out whenever its own champion is
-  // crowned, independent of the season. Everyone stays at £0 until their
-  // pot's real completion condition, not a running "if it ended today"
-  // projection.
+  // Draft Overall only pays out once the season's actually over
+  // (seasonComplete) - unlike Blackjack, there's no "certain cost already
+  // paid in" to show early here (rank-based payout tiers, not a flat
+  // entry fee net), so everyone stays at £0 until then rather than a
+  // running "if it ended today" projection. The Cup pays out whenever its
+  // own champion is crowned, independent of the season. blackjackRows
+  // already carries its own live/final split (see its own comment above),
+  // so it needs no separate display variable.
   const displayDraftRows = seasonComplete ? draftRows : draftRows.map((r) => ({ ...r, net: 0 }));
   const displayCupRows =
     bracket.champion !== null ? cupRows : cupRows.map((r) => ({ ...r, net: 0 }));
-  const displayBlackjackRows = seasonComplete
-    ? blackjackRows
-    : blackjackRows.map((r) => ({ ...r, net: 0 }));
   const displayMatchups = seasonStarted
     ? matchups
     : matchups.map((m) => ({
@@ -220,7 +227,7 @@ export default async function MoneyPage() {
   }
   displayDraftRows.forEach((r) => addTotal(r.entryId, r.net));
   displayCupRows.forEach((r) => addTotal(r.entryId, r.net));
-  displayBlackjackRows.forEach((r) => addTotal(r.entryId, r.net));
+  blackjackRows.forEach((r) => addTotal(r.entryId, r.net));
   displayMatchups.forEach((m) => {
     addTotal(m.teamA.entryId, m.teamA.pl);
     addTotal(m.teamB.entryId, m.teamB.pl);
@@ -234,10 +241,11 @@ export default async function MoneyPage() {
   }));
 
   return (
-    // Single flowing grid, not fixed rows of three - Draft Overall/Cup/
-    // Blackjack only render once they're actually relevant (see
-    // seasonComplete/bracket.champion below), so a hardcoded row layout
-    // would otherwise leave visible gaps while they're hidden.
+    // Single flowing grid, not fixed rows of three - Draft Overall/Cup
+    // only render once they're actually relevant (seasonComplete/
+    // bracket.champion below; Blackjack shows as soon as there are
+    // participants at all), so a hardcoded row layout would otherwise
+    // leave visible gaps while they're hidden.
     <div className="grid gap-4 items-start sm:grid-cols-3">
       <TotalMoneyTile rows={totalRows} />
       <DraftH2hTile matchups={displayMatchups} />
@@ -258,12 +266,12 @@ export default async function MoneyPage() {
           rows={displayCupRows}
         />
       )}
-      {seasonComplete && (
+      {blackjackParticipants.length > 0 && (
         <PotTile
           title="Blackjack"
           entryFee={BLACKJACK_ENTRY}
           entrantCount={blackjackParticipants.length}
-          rows={displayBlackjackRows}
+          rows={blackjackRows}
           extraPotAmount={totalSwapFeeAmount}
         />
       )}
