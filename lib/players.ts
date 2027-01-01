@@ -1,3 +1,5 @@
+import { withStaleFallback } from "./staleCache";
+
 const POSITION_LABELS: Record<number, string> = {
   1: "GKP",
   2: "DEF",
@@ -32,7 +34,14 @@ export type PlayersData = {
 // this app) - the only source for the full player pool and live goal
 // tallies. Revalidate matches the rest of the app's data-freshness
 // convention; goal counts don't need to be any fresher than that.
-export async function getPlayersData(): Promise<PlayersData> {
+//
+// This response is ~2.4MB, over Next's 2MB fetch-cache entry limit, so
+// `next: { revalidate }` below silently never actually caches it (confirmed
+// via the "items over 2MB can not be cached" warning at build time) - every
+// call is a live, uncached hit to the real FPL API. withStaleFallback below
+// is what actually protects this from a transient upstream failure, by
+// caching our own much-smaller parsed result instead of the raw response.
+async function fetchPlayersData(): Promise<PlayersData> {
   const res = await fetch("https://fantasy.premierleague.com/api/bootstrap-static/", {
     next: { revalidate: 300 },
   });
@@ -114,3 +123,5 @@ export async function getPlayersData(): Promise<PlayersData> {
     currentGameweek,
   };
 }
+
+export const getPlayersData = withStaleFallback("getPlayersData", fetchPlayersData);

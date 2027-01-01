@@ -2,6 +2,7 @@ import { getManagers } from "./managers";
 import { getBlackjackPicks } from "./blackjackPicks";
 import { getPlayersData, type Player } from "./players";
 import { getLiveGameweek, type LiveGameweek } from "./liveGwScores";
+import { withStaleFallback } from "./staleCache";
 
 export const BLACKJACK_TARGET = 21;
 export const TOTAL_GAMEWEEKS = 38;
@@ -77,26 +78,35 @@ export function effectiveGameweek(currentGameweek: number, liveGameweek: LiveGam
   return Math.max(currentGameweek, liveGameweek?.eventNumber ?? 0);
 }
 
-// Degrades to an empty map on any failure (confirmed: FPL's own live
-// endpoint genuinely 503s from time to time) rather than throwing - the
-// only thing this feeds is the "+N this GW" delta (goalsThisGw below),
-// never the season-long total the rest of Blackjack actually runs on.
-// Missing that delta for a few minutes during an upstream hiccup is a
-// far better outcome than the whole Blackjack/Money page going down.
+async function fetchGameweekGoalsByPlayerId(gameweek: number): Promise<Map<number, number>> {
+  const res = await fetch(
+    `https://fantasy.premierleague.com/api/event/${gameweek}/live/`,
+    { next: { revalidate: 300 } },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to fetch gameweek ${gameweek} live stats: ${res.status}`);
+  }
+  const data = await res.json();
+  const elements: Array<{ id: number; stats: { goals_scored: number } }> = data.elements ?? [];
+  return new Map(elements.map((e) => [e.id, e.stats.goals_scored]));
+}
+
+const getGameweekGoalsByPlayerIdWithFallback = withStaleFallback(
+  "getGameweekGoalsByPlayerId",
+  fetchGameweekGoalsByPlayerId,
+);
+
+// The only thing this feeds is the "+N this GW" delta (goalsThisGw below),
+// never the season-long total the rest of Blackjack actually runs on, so an
+// empty map is a safe last resort - but withStaleFallback above means that
+// only happens if this gameweek's goals have never once been fetched
+// successfully on this instance; any failure after a prior success serves
+// that last good result instead.
 export async function getGameweekGoalsByPlayerId(gameweek: number): Promise<Map<number, number>> {
   try {
-    const res = await fetch(
-      `https://fantasy.premierleague.com/api/event/${gameweek}/live/`,
-      { next: { revalidate: 300 } },
-    );
-    if (!res.ok) {
-      throw new Error(`Failed to fetch gameweek ${gameweek} live stats: ${res.status}`);
-    }
-    const data = await res.json();
-    const elements: Array<{ id: number; stats: { goals_scored: number } }> = data.elements ?? [];
-    return new Map(elements.map((e) => [e.id, e.stats.goals_scored]));
+    return await getGameweekGoalsByPlayerIdWithFallback(gameweek);
   } catch (err) {
-    console.error(`Failed to fetch gameweek ${gameweek} live stats, degrading to empty:`, err);
+    console.error(`Failed to fetch gameweek ${gameweek} live stats and no cached data available, degrading to empty:`, err);
     return new Map();
   }
 }

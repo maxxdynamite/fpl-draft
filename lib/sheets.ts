@@ -1,3 +1,5 @@
+import { withStaleFallback } from "./staleCache";
+
 function sheetCsvUrl(sheetName: string) {
   const id = process.env.SHEETS_SPREADSHEET_ID;
   if (!id) throw new Error("SHEETS_SPREADSHEET_ID is not set");
@@ -5,7 +7,7 @@ function sheetCsvUrl(sheetName: string) {
   return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?${params}`;
 }
 
-export async function fetchSheetCsv(
+async function fetchSheetCsvRaw(
   sheetName: string,
   revalidateSeconds: number,
 ): Promise<string> {
@@ -17,3 +19,8 @@ export async function fetchSheetCsv(
   }
   return res.text();
 }
+
+// Every reader in this app (managers, standings, picks, etc.) goes through
+// this one function - withStaleFallback means a transient Google Sheets
+// hiccup serves the last successful read instead of taking every page down.
+export const fetchSheetCsv = withStaleFallback("fetchSheetCsv", fetchSheetCsvRaw);

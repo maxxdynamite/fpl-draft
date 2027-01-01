@@ -1,3 +1,5 @@
+import { withStaleFallback } from "./staleCache";
+
 export const LEAGUE_ID = 11903;
 
 export type LeagueEntry = {
@@ -26,7 +28,7 @@ export type LeagueDetails = {
 // and live per-entry current-gameweek scores (lib/liveGwScores.ts, cached a
 // minute) - Next's fetch cache keys on the full options object, so the two
 // revalidate windows land as independent cache entries, not a shared one.
-export async function getLeagueDetails(
+async function fetchLeagueDetails(
   revalidateSeconds: number,
 ): Promise<LeagueDetails> {
   const res = await fetch(
@@ -70,6 +72,8 @@ export async function getLeagueDetails(
     draftStatus: data.league.draft_status,
   };
 }
+
+export const getLeagueDetails = withStaleFallback("getLeagueDetails", fetchLeagueDetails);
 
 export async function getLeagueName(): Promise<string> {
   // league name essentially never changes mid-season
